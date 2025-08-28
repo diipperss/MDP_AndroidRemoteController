@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="Settings"
+        android:textColor="@color/grey"
+        android:textSize="9sp"/>
+
+    <ImageButton
+        android:id="@+id/bluetoothBtn"
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:src="@drawable/bluetooth_20"
+        android:contentDescription="Bluetooth"
+        android:padding="6dp"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="Arena"
+        android:textColor="@color/grey"
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/clearBtn"
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:text="Clear"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+
+    <Button
+        android:id="@+id/addBtn"
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:text="Add"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+
+    <Button
+        android:id="@+id/editBtn"
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:text="Edit"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+
+    <Button
+        android:id="@+id/removeBtn"
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:text="Remove"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+
+    <Button
+        android:id="@+id/saveBtn"
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:text="Save"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="Tasks"
+        android:textColor="@color/grey"
+        android:textSize="13sp" />
+
+    <Button
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:text="Ex"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+
+    <Button
+        android:layout_width="85dp"
+        android:layout_height="46dp"
+        android:text="FP"
+        android:textSize="14sp"
+        android:textColor="@color/black"
+        android:background="@drawable/rounded_button"
+        android:layout_marginBottom="6dp"/>
+</LinearLayout>

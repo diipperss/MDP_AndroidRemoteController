@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal">
+
+    <ImageButton
+        android:id="@+id/upBtn"
+        android:layout_width="50dp"
+        android:layout_height="40dp"
+        android:src="@drawable/arrow_up"
+        android:background="@drawable/rounded_button"
+        android:contentDescription="Up"
+        android:padding="6dp"
+        android:layout_marginBottom="6dp"/>
+    
+    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_horizontal">
+        <ImageButton
+            android:id="@+id/leftBtn"
+            android:layout_width="50dp"
+            android:layout_height="40dp"
+            android:src="@drawable/arrow_left"
+            android:contentDescription="Left"
+            android:padding="6dp"
+            android:background="@drawable/rounded_button"
+            android:layout_marginRight="30dp"/>
+
+
+        <ImageButton
+            android:id="@+id/rightBtn"
+            android:layout_width="50dp"
+            android:layout_height="40dp"
+            android:src="@drawable/arrow_right"
+            android:contentDescription="Right"
+            android:padding="6dp"
+            android:background="@drawable/rounded_button"
+           />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/downBtn"
+        android:layout_width="50dp"
+        android:layout_height="40dp"
+        android:src="@drawable/arrow_down"
+        android:contentDescription="Down"
+        android:padding="6dp"
+        android:background="@drawable/rounded_button"
+        />
+
+</LinearLayout>
