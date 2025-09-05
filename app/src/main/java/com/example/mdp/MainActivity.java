@@ -10,13 +10,18 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ScrollView;
 
 import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
@@ -34,16 +39,46 @@ public class MainActivity extends AppCompatActivity {
     private ArenaView arenaView;
     private TextView positionText;
 
+    private ScrollView messageScroll;
     private TextView messageOutput;
+    private TextView statusText;
     private BroadcastReceiver incomingMessageReceiver;
+    private EditText messageInput;
+    private Button sendBtn;
+
+    private void sendBluetoothCommand(String command) {
+        if (BluetoothConnectionService.isConnected()) {
+            BluetoothConnectionService.write(command.getBytes(Charset.defaultCharset()));
+            appendMessage("Sent: " + command);
+        } else {
+            Toast.makeText(this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        statusText = findViewById(R.id.statusText);
         arenaView = findViewById(R.id.arenaView);
         positionText = findViewById(R.id.positionText);
+
+        arenaView.setOnObstacleClickListener((cell, obstacleNumber) -> {
+            ObstacleModal modal = ObstacleModal.newInstance(obstacleNumber);
+            modal.show(getSupportFragmentManager(), "ObstacleModal");
+            modal.setOnSideSelectedListener((obsNum, side) -> {
+                // Update the obstacle’s face direction
+                for (int i = 0; i < arenaView.getChildCount(); i++) {
+                    SquareCell c = (SquareCell) arenaView.getChildAt(i);
+                    if (c.isObstacle() && c.getObstacleNumber() == obsNum) {
+                        c.setFaceDirection(side);
+                        break;
+                    }
+                }
+            });
+            modal.show(getSupportFragmentManager(), "ObstacleModal");
+        });
 
         arenaView.setOnCarMoveListener((x, y) -> {
             positionText.setText(x + "," + y);
@@ -55,17 +90,43 @@ public class MainActivity extends AppCompatActivity {
         ImageButton leftBtn = findViewById(R.id.leftBtn);
         ImageButton rightBtn = findViewById(R.id.rightBtn);
 
-        upBtn.setOnClickListener(v -> arenaView.moveCar("UP"));
-        downBtn.setOnClickListener(v -> arenaView.moveCar("DOWN"));
-        leftBtn.setOnClickListener(v -> arenaView.moveCar("LEFT"));
-        rightBtn.setOnClickListener(v -> arenaView.moveCar("RIGHT"));
+        upBtn.setOnClickListener(v -> {
+            arenaView.moveCar("UP");
+            sendBluetoothCommand("forward");
+        });
+        downBtn.setOnClickListener(v -> {
+            arenaView.moveCar("DOWN");
+            sendBluetoothCommand("reverse");
+        });
+        leftBtn.setOnClickListener(v -> {
+            arenaView.moveCar("LEFT");
+            sendBluetoothCommand("left");
+        });
+        rightBtn.setOnClickListener(v -> {
+            arenaView.moveCar("RIGHT");
+            sendBluetoothCommand("right");
+        });
 
         //arena buttons
         Button clearBtn = findViewById(R.id.clearBtn);
         clearBtn.setOnClickListener(v -> arenaView.clearArena());
 
         Button addBtn = findViewById(R.id.addBtn);
-        addBtn.setOnClickListener(v -> arenaView.addObstacle());
+        addBtn.setOnClickListener(v -> {
+            int[] coords = arenaView.addObstacle();
+            if (coords != null) {
+                int x = coords[0];
+                int y = coords[1];
+                String msg = "Added obstacle on " + x + " " + y;
+
+                if (BluetoothConnectionService.isConnected()) {
+                    BluetoothConnectionService.write(msg.getBytes(Charset.defaultCharset()));
+                    appendMessage("Sent: " + msg);
+                } else {
+                    Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
 
         Button removeBtn = findViewById(R.id.removeBtn);
         removeBtn.setOnClickListener(v -> arenaView.removeObstacle());
@@ -87,9 +148,17 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(MainActivity.this, "Arena data sent!", Toast.LENGTH_SHORT).show();
         });
 
-
-
         messageOutput = findViewById(R.id.messageOutput);
+        messageScroll = findViewById(R.id.messageScroll);
+
+        messageInput = findViewById(R.id.messageInput);
+        sendBtn = findViewById(R.id.sendBtn);
+
+        sendBtn.setOnClickListener(v -> sendMessage());
+        messageInput.setOnEditorActionListener((v, actionId, event) -> {
+            sendMessage();
+            return true;
+        });
 
         // Register BroadcastReceiver for incoming messages
         incomingMessageReceiver = new BroadcastReceiver() {
@@ -97,11 +166,16 @@ public class MainActivity extends AppCompatActivity {
             public void onReceive(Context context, Intent intent) {
                 String msg = intent.getStringExtra("receivedMessage");
                 if (msg != null) {
-                    if (msg.startsWith("TARGET")) {
-                        arenaView.handleTargetMessage(msg); // instantly updates the obstacle
+                    if (msg.startsWith("STATUS") && msg.endsWith("END")) {
+                        String statusValue = msg.replace("STATUS", "")
+                                .replace("END", "")
+                                .trim();
+                        updateStatus(statusValue);
+                    } else if (msg.startsWith("TARGET")) {
+                        arenaView.handleTargetMessage(msg);
                         appendMessage(msg);
                     } else {
-                        appendMessage(msg);
+                        appendMessage("Received: " + msg.trim());
                     }
                 }
             }
@@ -111,10 +185,17 @@ public class MainActivity extends AppCompatActivity {
 
         // Start Bluetooth service if permission is granted
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { // Android 12+
-            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
+            boolean connectGranted = checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+            boolean scanGranted = checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED;
+
+            if (!connectGranted || !scanGranted) {
+                // Request both permissions at once
+                requestPermissions(
+                        new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN},
+                        1
+                );
             } else {
-                // Permission granted, start service
+                // Permissions granted, start service
                 startBluetoothService();
             }
         } else {
@@ -130,32 +211,69 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    // To update status
+    private void updateStatus(String newStatus) {
+        runOnUiThread(() -> {
+            statusText.setText(newStatus);
+        });
+    }
+
+    // Method to send message over Bluetooth
+    private void sendMessage() {
+        String msg = messageInput.getText().toString().trim();
+        if (msg.isEmpty()) return;
+
+        if (BluetoothConnectionService.isConnected()) {
+            BluetoothConnectionService.write(msg.getBytes(Charset.defaultCharset()));
+            appendMessage("Sent: " + msg);
+            messageInput.setText("");
+        } else {
+            Toast.makeText(this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void startBluetoothService() {
         new BluetoothConnectionService(this);
     }
 
     private void appendMessage(String msg) {
         String timestamp = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
-        String previous = messageOutput.getText().toString();
-        messageOutput.setText(previous + "\n[" + timestamp + "] " + msg);
+        String fullMessage = "[" + timestamp + "] " + msg;
+
+        // Determine color based on message type
+        int color = msg.startsWith("Sent:") ? Color.BLUE : Color.GRAY;
+
+        // Create a colored SpannableString
+        SpannableString spannable = new SpannableString(fullMessage + "\n");
+        spannable.setSpan(new ForegroundColorSpan(color), 0, fullMessage.length(), 0);
+
+        // Append to TextView
+        messageOutput.append(spannable);
 
         // Scroll to bottom
-        messageOutput.post(() -> {
-            final int scrollAmount = messageOutput.getLayout().getLineTop(messageOutput.getLineCount()) - messageOutput.getHeight();
-            if (scrollAmount > 0)
-                messageOutput.scrollTo(0, scrollAmount);
-            else
-                messageOutput.scrollTo(0, 0);
-        });
+        messageScroll.post(() -> messageScroll.fullScroll(View.FOCUS_DOWN));
     }
+
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 1 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            startBluetoothService();
+        if (requestCode == 1) {
+            boolean granted = true;
+            for (int result : grantResults) {
+                if (result != PackageManager.PERMISSION_GRANTED) {
+                    granted = false;
+                    break;
+                }
+            }
+            if (granted) {
+                startBluetoothService();
+            } else {
+                Toast.makeText(this, "Bluetooth permissions are required", Toast.LENGTH_SHORT).show();
+            }
         }
     }
+
 
     @Override
     protected void onDestroy() {

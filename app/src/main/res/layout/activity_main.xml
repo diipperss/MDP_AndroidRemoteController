@@ -6,11 +6,10 @@
     android:padding="16dp"
     android:background="@color/blue">
 
-    <!--Header box-->
+    <!-- Header box -->
     <LinearLayout
-        android:layout_width="381dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
         android:layout_marginBottom="16dp"
         android:background="@drawable/rounded_background"
         android:gravity="center"
@@ -38,84 +37,109 @@
             android:textSize="18sp" />
     </LinearLayout>
 
+    <!-- Arena + Buttons -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginBottom="16dp"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="horizontal">
+        android:layout_weight="2"
+        android:orientation="horizontal"
+        android:gravity="center">
 
-        <!--Arena-->
         <com.example.mdp.ArenaView
             android:id="@+id/arenaView"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="3"
-            android:layout_marginEnd="5dp"/>
-        <!--Side buttons-->
+            android:layout_marginEnd="5dp" />
+
         <include
             layout="@layout/buttons_section"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1" />
-
     </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="561dp"
-        android:layout_height="66dp">
+    <!-- Info section -->
+    <include
+        layout="@layout/info_section"
+        android:layout_width="match_parent"
+        android:layout_height="66dp"
+        android:layout_marginTop="8dp" />
 
-        <include
-            layout="@layout/info_section"
+    <!-- Chat + Controls -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+
+        <!-- Chat section -->
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1" />
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:padding="4dp">
 
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="561dp"
-        android:layout_height="206dp"
-        android:layout_marginBottom="16dp"
-        android:gravity="center"
-        android:orientation="horizontal">
-
-        <!-- Message Output Box -->
-        <LinearLayout
-            android:layout_width="380dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="380dp"
-                android:layout_height="20dp"
-                android:gravity="left"
-                android:text="Messages"
-                android:textColor="@color/grey"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/messageOutput"
-                android:layout_width="380dp"
-                android:layout_height="120dp"
+            <ScrollView
+                android:id="@+id/messageScroll"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:background="#EEEEEE"
-                android:gravity="start|top"
-                android:padding="8dp"
-                android:scrollbars="vertical"
-                android:text="Output messages will appear here..." />
+                android:fillViewport="true"
+                android:scrollbars="vertical">
+
+                <TextView
+                    android:id="@+id/messageOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="8dp"
+                    android:text="Output messages will appear here..."
+                    android:gravity="start|top"/>
+            </ScrollView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingTop="4dp">
+
+                <EditText
+                    android:id="@+id/messageInput"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="Type a message..."
+                    android:imeOptions="actionSend"
+                    android:inputType="text"
+                    android:padding="8dp"
+                    android:background="@android:drawable/edit_text"
+                    android:maxLines="3" />
+
+                <Button
+                    android:id="@+id/sendBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Send" />
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Controls Section -->
-        <include
-            layout="@layout/control_section"
+        <!-- Controls section -->
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
-            android:layout_weight="1" />
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:padding="4dp">
+
+            <include
+                layout="@layout/control_section"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"/>
+        </LinearLayout>
+
     </LinearLayout>
-
-
 
 </LinearLayout>

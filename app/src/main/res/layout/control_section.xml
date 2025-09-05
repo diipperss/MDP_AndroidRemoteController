@@ -1,55 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center_horizontal">
+    android:gravity="center">
 
+    <!-- Top spacer -->
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- Up button -->
     <ImageButton
         android:id="@+id/upBtn"
-        android:layout_width="50dp"
-        android:layout_height="40dp"
+        android:layout_width="70dp"
+        android:layout_height="70dp"
         android:src="@drawable/arrow_up"
         android:background="@drawable/rounded_button"
         android:contentDescription="Up"
-        android:padding="6dp"
-        android:layout_marginBottom="6dp"/>
-    
+        android:padding="8dp"/>
+
+    <!-- Spacer between up and horizontal row -->
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- Middle row: left and right buttons -->
     <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center_horizontal">
+        android:gravity="center">
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"/>
+
         <ImageButton
             android:id="@+id/leftBtn"
-            android:layout_width="50dp"
-            android:layout_height="40dp"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
             android:src="@drawable/arrow_left"
-            android:contentDescription="Left"
-            android:padding="6dp"
             android:background="@drawable/rounded_button"
-            android:layout_marginRight="30dp"/>
+            android:contentDescription="Left"
+            android:padding="8dp"/>
 
+        <!-- Spacer between buttons -->
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="2"/>
 
+        <!-- Right button -->
         <ImageButton
             android:id="@+id/rightBtn"
-            android:layout_width="50dp"
-            android:layout_height="40dp"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
             android:src="@drawable/arrow_right"
-            android:contentDescription="Right"
-            android:padding="6dp"
             android:background="@drawable/rounded_button"
-           />
+            android:contentDescription="Right"
+            android:padding="8dp"/>
+
+        <!-- Right edge spacer -->
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"/>
     </LinearLayout>
 
+    <!-- Spacer between horizontal row and down -->
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
+
+    <!-- Spacer between middle row and down button -->
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"/>
+
+    <!-- Down button-->
     <ImageButton
         android:id="@+id/downBtn"
-        android:layout_width="50dp"
-        android:layout_height="40dp"
+        android:layout_width="70dp"
+        android:layout_height="70dp"
         android:src="@drawable/arrow_down"
-        android:contentDescription="Down"
-        android:padding="6dp"
         android:background="@drawable/rounded_button"
-        />
+        android:contentDescription="Down"
+        android:padding="8dp"/>
+
+    <!-- Bottom spacer -->
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"/>
 
 </LinearLayout>

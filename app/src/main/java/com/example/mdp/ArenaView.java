@@ -18,7 +18,7 @@ import androidx.annotation.Nullable;
 
 public class ArenaView extends LinearLayout {
 
-    private static final int GRID_SIZE = 15;
+    private static final int GRID_SIZE = 20;
     private GridLayout arenaGrid;
     private LinearLayout xLabels;
     private LinearLayout yLabels;
@@ -28,14 +28,21 @@ public class ArenaView extends LinearLayout {
     private int cellSize;
     private SquareCell selectedCell = null;
     private boolean isEditMode = false;
+    private int directionValue = 0;
 
+    // Listener for obstacle clicks
+    public interface OnObstacleClickListener {
+        void onObstacleClick(SquareCell obstacleCell, int obstacleNumber);
+    }
+    private OnObstacleClickListener obstacleClickListener;
+    public void setOnObstacleClickListener(OnObstacleClickListener listener) {
+        this.obstacleClickListener = listener;
+    }
 
     public ArenaView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         init(context);
     }
-
-
 
     private void init(Context context) {
         inflate(context, R.layout.arena_view, this);
@@ -64,16 +71,25 @@ public class ArenaView extends LinearLayout {
                 cell.setGridPosition(col + 1, GRID_SIZE - row);
 
                 // 🔹 Handle clicks
-                int finalRow = row;
-                int finalCol = col;
                 cell.setOnClickListener(v -> {
                     if (isEditMode) return;
+
+                    if (cell.isObstacle()) {
+                        // Notify listener to show modal
+                        if (obstacleClickListener != null) {
+                            obstacleClickListener.onObstacleClick(cell, cell.getObstacleNumber());
+                        }
+                        return;
+                    }
+
                     if (selectedCell != null && selectedCell != cell) {
                         selectedCell.setSelectedCell(false);
                     }
                     selectedCell = cell;
                     selectedCell.setSelectedCell(true);
                 });
+
+                arenaGrid.addView(cell);
 
                 // 🔹 Handle drag drop (moving obstacles)
                 cell.setOnDragListener((v, event) -> {
@@ -122,8 +138,6 @@ public class ArenaView extends LinearLayout {
                     }
                     return true;
                 });
-
-                arenaGrid.addView(cell);
             }
         }
 
@@ -169,8 +183,8 @@ public class ArenaView extends LinearLayout {
             // Set car size = 1 cell
             carView = findViewById(R.id.carView);
             FrameLayout.LayoutParams carParams = (FrameLayout.LayoutParams) carView.getLayoutParams();
-            carParams.width = cellSize;
-            carParams.height = cellSize;
+            carParams.width = 3*cellSize;
+            carParams.height = 3*cellSize;
             carView.setLayoutParams(carParams);
 
             updateCarPosition(false); // place initially at (1,1)
@@ -252,16 +266,22 @@ public class ArenaView extends LinearLayout {
         }
     }
 
-    public void addObstacle(){
+    public int[] addObstacle(){
         if (selectedCell != null) { //check if cell is selected currently
             if (selectedCell.isObstacle()){
                 Toast.makeText(getContext(), "Already an obstacle!", Toast.LENGTH_SHORT).show();
-                return;
             }
             selectedCell.setObstacle(true); //mark that cell as obstacle
+
+            int x = selectedCell.getGridX();
+            int y = selectedCell.getGridY();
+
             selectedCell = null; // clear selection after marking as obstacle
             updateObstacleNumbers();
+
+            return new int[]{x, y}; // return coordinates
         }
+        return null;
     }
 
     private void updateObstacleNumbers() {
@@ -346,7 +366,7 @@ public class ArenaView extends LinearLayout {
             case "UP": targetRotation = 0f; break;
             case "RIGHT": targetRotation = 90f; break;
             case "DOWN": targetRotation = 180f; break;
-            case "LEFT": targetRotation = 270f; break;
+            case "LEFT": targetRotation = -90f; break;
         }
 
         if (animate) {
