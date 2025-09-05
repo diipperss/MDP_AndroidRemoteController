@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.util.AttributeSet;
 import android.view.DragEvent;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
@@ -23,12 +24,14 @@ public class ArenaView extends LinearLayout {
     private LinearLayout xLabels;
     private LinearLayout yLabels;
     private ImageView carView;
-    private int carX = 1, carY = 1;
+    private int carX = 1, carY = 3;
     private String carDirection = "UP";
     private int cellSize;
     private SquareCell selectedCell = null;
     private boolean isEditMode = false;
     private int directionValue = 0;
+    private View highlightView;
+
 
     // Listener for obstacle clicks
     public interface OnObstacleClickListener {
@@ -55,7 +58,6 @@ public class ArenaView extends LinearLayout {
         arenaGrid.setColumnCount(GRID_SIZE);
 
 
-
         for (int row = 0; row < GRID_SIZE; row++) {
             for (int col = 0; col < GRID_SIZE; col++) {
                 SquareCell cell = new SquareCell(context,this);
@@ -70,7 +72,7 @@ public class ArenaView extends LinearLayout {
                 cell.setBackgroundResource(R.drawable.cell_border);
                 cell.setGridPosition(col + 1, GRID_SIZE - row);
 
-                // 🔹 Handle clicks
+                // Handle clicks
                 cell.setOnClickListener(v -> {
                     if (isEditMode) return;
 
@@ -91,7 +93,7 @@ public class ArenaView extends LinearLayout {
 
                 arenaGrid.addView(cell);
 
-                // 🔹 Handle drag drop (moving obstacles)
+                //  Handle drag drop (moving obstacles)
                 cell.setOnDragListener((v, event) -> {
                     // Only allow drag if not in edit mode
                     if (isEditMode) return false;
@@ -187,6 +189,13 @@ public class ArenaView extends LinearLayout {
             carParams.height = 3*cellSize;
             carView.setLayoutParams(carParams);
 
+            highlightView = findViewById(R.id.highlightView);
+            FrameLayout.LayoutParams hlParams = (FrameLayout.LayoutParams) highlightView.getLayoutParams();
+            hlParams.width = 3 * cellSize;
+            hlParams.height = 3 * cellSize;
+            highlightView.setLayoutParams(hlParams);
+            highlightView.setVisibility(VISIBLE);
+
             updateCarPosition(false); // place initially at (1,1)
         });
 
@@ -235,20 +244,41 @@ public class ArenaView extends LinearLayout {
     public void moveCar(String direction) {
         switch (direction) {
             case "UP":
-                if (carY < GRID_SIZE) carY++;
-                carDirection = "UP";
+                if (directionValue == 0 || directionValue == 2) {
+                    if (carY < GRID_SIZE) carY++;
+                }
+                else{
+                    if (carY < GRID_SIZE) carX++;
+                }
+                // carDirection = "UP";
                 break;
             case "DOWN":
-                if (carY > 1) carY--;
-                carDirection = "UP";
+                if (directionValue == 0 || directionValue == 2) {
+                    if (carY > 1) carY--;
+                }
+                else{
+                    if (carY > 1) carX--;
+                }
+                // if (carY > 1) carY--;
+                // carDirection = "UP";
                 break;
             case "LEFT":
-                if (carX > 1) carX--;
-                carDirection = "LEFT";
+                // if (carX > 1) carX--;
+                //carDirection = "LEFT";
+                if (directionValue == 0){
+                    directionValue =3;
+                }
+                else{
+                    directionValue --;
+                    directionValue = directionValue % 4;
+                }
                 break;
             case "RIGHT":
-                if (carX < GRID_SIZE) carX++;
-                carDirection = "RIGHT";
+                // if (carX < GRID_SIZE) carX++;
+                //carDirection = "RIGHT";
+                directionValue ++;
+                directionValue = directionValue % 4;
+
                 break;
         }
         updateCarPosition(true);
@@ -328,12 +358,10 @@ public class ArenaView extends LinearLayout {
         return isEditMode;
     }
 
-
-
     public void clearArena(){
         carX = 1;
-        carY = 1;
-        carDirection = "UP";
+        carY = 3;
+        directionValue =0;
         //remove all obstacles and selection
         for (int i = 0; i < arenaGrid.getChildCount(); i++) {
             SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
@@ -357,24 +385,33 @@ public class ArenaView extends LinearLayout {
     private void updateCarPosition(boolean animate) {
         float targetX = (carX - 1) * cellSize;
         float targetY = (GRID_SIZE - carY) * cellSize;
+        float viewtarget = targetY;
 
         // Shift so car is centered in its cell
-        targetY += 8;
+        //  targetY += 8;
 
+        float currentRotation = carView.getRotation();
         float targetRotation = 0f;
-        switch (carDirection) {
-            case "UP": targetRotation = 0f; break;
-            case "RIGHT": targetRotation = 90f; break;
-            case "DOWN": targetRotation = 180f; break;
-            case "LEFT": targetRotation = -90f; break;
+        switch (directionValue) {
+            case 0: targetRotation = 0f; break; //up
+            case 1: targetRotation = 90f; break; //right
+            case 2: targetRotation = 180f; break; //down
+            case 3: targetRotation = 270f; break; //left
         }
+
+        // Smooth rotation by finding closest path
+        float diff = targetRotation - currentRotation;
+        if (diff > 180) targetRotation -= 360;
+        else if (diff < -180) targetRotation += 360;
 
         if (animate) {
             AnimatorSet set = new AnimatorSet();
             set.playTogether(
                     ObjectAnimator.ofFloat(carView, "translationX", carView.getTranslationX(), targetX),
                     ObjectAnimator.ofFloat(carView, "translationY", carView.getTranslationY(), targetY),
-                    ObjectAnimator.ofFloat(carView, "rotation", carView.getRotation(), targetRotation)
+                    ObjectAnimator.ofFloat(carView, "rotation", currentRotation, targetRotation),
+                    ObjectAnimator.ofFloat(highlightView, "translationX", highlightView.getTranslationX(), targetX),
+                    ObjectAnimator.ofFloat(highlightView, "translationY", highlightView.getTranslationY(), targetY)
             );
             set.setDuration(300);
             set.start();
@@ -382,9 +419,13 @@ public class ArenaView extends LinearLayout {
             carView.setTranslationX(targetX);
             carView.setTranslationY(targetY);
             carView.setRotation(targetRotation);
+
+            highlightView.setTranslationX(targetX);
+            highlightView.setTranslationY(viewtarget);
         }
 
-        // 🔹 Notify listener about new position
+
+        //  Notify listener about new position
         if (carMoveListener != null) {
             carMoveListener.onCarMove(carX, carY);
         }
@@ -393,6 +434,24 @@ public class ArenaView extends LinearLayout {
     public String getArenaDataString() {
         StringBuilder sb = new StringBuilder();
 
+        // Convert directionValue → direction string
+        switch (directionValue) {
+            case 0:
+                carDirection = "UP";
+                break;
+            case 1:
+                carDirection = "RIGHT";
+                break;
+            case 2:
+                carDirection = "DOWN";
+                break;
+            case 3:
+                carDirection = "LEFT";
+                break;
+            default:
+                carDirection = "UP"; // fallback
+                break;
+        }
         // Robot info
         sb.append("ROBOT ")
                 .append(carX).append(" ")

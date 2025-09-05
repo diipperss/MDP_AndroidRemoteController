@@ -100,11 +100,11 @@ public class MainActivity extends AppCompatActivity {
         });
         leftBtn.setOnClickListener(v -> {
             arenaView.moveCar("LEFT");
-            sendBluetoothCommand("left");
+            sendBluetoothCommand("rotate left");
         });
         rightBtn.setOnClickListener(v -> {
             arenaView.moveCar("RIGHT");
-            sendBluetoothCommand("right");
+            sendBluetoothCommand("rotate right");
         });
 
         //arena buttons

@@ -11,7 +11,7 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- Arena inside frame ayout with car overlay -->
+        <!-- Arena inside frame layout with car overlay -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -33,6 +33,13 @@
                 android:layout_height="50dp"
                 android:src="@drawable/car"
                 android:scaleType="fitCenter"/>
+            <View
+                android:id="@+id/highlightView"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:background="#33FFEB3B"
+                android:visibility="gone" />
+
         </FrameLayout>
 
         <!-- X-axis labels at bottom -->
