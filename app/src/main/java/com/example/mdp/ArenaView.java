@@ -33,14 +33,19 @@ public class ArenaView extends LinearLayout {
     private int directionValue = 0;
     private View highlightView;
 
-
     // Listener for obstacle clicks
     public interface OnObstacleClickListener {
         void onObstacleClick(SquareCell obstacleCell, int obstacleNumber);
     }
     private OnObstacleClickListener obstacleClickListener;
+
     public void setOnObstacleClickListener(OnObstacleClickListener listener) {
         this.obstacleClickListener = listener;
+    }
+
+    // Optional getter if needed
+    public OnObstacleClickListener getOnObstacleClickListener() {
+        return obstacleClickListener;
     }
 
     public ArenaView(Context context, @Nullable AttributeSet attrs) {
@@ -58,10 +63,9 @@ public class ArenaView extends LinearLayout {
         arenaGrid.setRowCount(GRID_SIZE);
         arenaGrid.setColumnCount(GRID_SIZE);
 
-
         for (int row = 0; row < GRID_SIZE; row++) {
             for (int col = 0; col < GRID_SIZE; col++) {
-                SquareCell cell = new SquareCell(context,this);
+                SquareCell cell = new SquareCell(context, this);
 
                 GridLayout.LayoutParams params = new GridLayout.LayoutParams();
                 params.rowSpec = GridLayout.spec(row, 1f);
@@ -73,9 +77,8 @@ public class ArenaView extends LinearLayout {
                 cell.setBackgroundResource(R.drawable.cell_border);
                 cell.setGridPosition(col + 1, GRID_SIZE - row);
 
-                // Handle clicks
+                // Click listener
                 cell.setOnClickListener(v -> {
-                    if (isEditMode) return;
 
                     if (cell.isObstacle()) {
                         // Notify listener to show modal
@@ -92,107 +95,34 @@ public class ArenaView extends LinearLayout {
                     selectedCell.setSelectedCell(true);
                 });
 
+                // Drag listener for obstacles
+                cell.setOnDragListener((v, event) -> handleDragEvent(v, event));
                 arenaGrid.addView(cell);
-
-                //  Handle drag drop (moving obstacles)
-                cell.setOnDragListener((v, event) -> {
-                    // Only allow drag if not in edit mode
-                    if (isEditMode) return false;
-                    SquareCell targetCell = (SquareCell) v;
-                    SquareCell draggedCell = (SquareCell) event.getLocalState();
-
-                    switch (event.getAction()) {
-                        case DragEvent.ACTION_DRAG_ENTERED:
-                            if (!targetCell.isObstacle()) {
-                                targetCell.setBackgroundResource(R.drawable.cell_border_red);
-                            }
-                            break;
-
-                        case DragEvent.ACTION_DRAG_EXITED:
-                            if (!targetCell.isObstacle()) {
-                                targetCell.setBackgroundResource(R.drawable.cell_border);
-                            }
-                            break;
-
-                        case DragEvent.ACTION_DROP:
-                            if (draggedCell != null && draggedCell.isObstacle()) {
-                                if (!targetCell.isObstacle()) {
-                                    // Move obstacle to new cell
-                                    draggedCell.removeObstacle(false);
-                                    targetCell.setObstacle(true);
-                                    updateObstacleNumbers();
-                                } else {
-                                    // Snap back (dropped on another obstacle)
-                                    Toast.makeText(getContext(), "Move to a non-obstacle!", Toast.LENGTH_SHORT).show();
-                                    draggedCell.animate()
-                                            .translationX(0)
-                                            .translationY(0)
-                                            .setDuration(150)
-                                            .start();
-                                }
-                            }
-                            break;
-
-                        case DragEvent.ACTION_DRAG_ENDED:
-                            if (!targetCell.isObstacle()) {
-                                targetCell.setBackgroundResource(R.drawable.cell_border);
-                            }
-                            break;
-                    }
-                    return true;
-                });
             }
         }
 
-        this.setOnDragListener((v, event) -> {
-            // Only allow drag if not in edit mode
-            if (isEditMode) return false;
-            switch (event.getAction()) {
-                case DragEvent.ACTION_DROP:
-                    float x = event.getX();
-                    float y = event.getY();
-
-                    // if dropped outside the arena grid
-                    if (x < arenaGrid.getLeft() || y < arenaGrid.getTop()
-                            || x > arenaGrid.getRight() || y > arenaGrid.getBottom()) {
-                        SquareCell draggedCell = (SquareCell) event.getLocalState();
-                        if (draggedCell != null && draggedCell.isObstacle()) {
-                            draggedCell.removeObstacle(true);
-                            updateObstacleNumbers();
-                            Toast.makeText(getContext(), "Obstacle removed!", Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                    break;
-            }
-            return true;
-        });
-
+        this.setOnDragListener((v, event) -> handleOutsideDrag(event));
 
         arenaGrid.post(() -> {
             int gridWidth = arenaGrid.getWidth();
-
-            // Make grid square
             arenaGrid.getLayoutParams().height = gridWidth;
             arenaGrid.requestLayout();
 
             setupXAxisLabels(gridWidth);
             setupYAxisLabels(gridWidth);
 
-            // Measure a real cell instead of calculating
             View firstCell = arenaGrid.getChildAt(0);
-            cellSize = firstCell.getWidth();   // exact px width of 1 cell
+            cellSize = firstCell.getWidth();
             cellSizeF = (float) cellSize;
 
-            int carSizePx = 3 * cellSize; // 3 cells wide/high
+            int carSizePx = 3 * cellSize;
 
-            // Set car size
             carView = findViewById(R.id.carView);
             FrameLayout.LayoutParams carParams = (FrameLayout.LayoutParams) carView.getLayoutParams();
             carParams.width = carSizePx;
             carParams.height = carSizePx;
             carView.setLayoutParams(carParams);
 
-            // Set highlight size
             highlightView = findViewById(R.id.highlightView);
             FrameLayout.LayoutParams hlParams = (FrameLayout.LayoutParams) highlightView.getLayoutParams();
             hlParams.width = carSizePx;
@@ -200,47 +130,85 @@ public class ArenaView extends LinearLayout {
             highlightView.setLayoutParams(hlParams);
             highlightView.setVisibility(VISIBLE);
 
-            updateCarPosition(false); // place initially at (2,2)
+            updateCarPosition(false);
         });
+    }
 
+    private boolean handleDragEvent(View v, DragEvent event) {
+        // if (isEditMode) return false;
 
+        SquareCell targetCell = (SquareCell) v;
+        SquareCell draggedCell = (SquareCell) event.getLocalState();
+
+        // Only allow dragging for obstacles in non-edit mode
+        if (draggedCell != null && draggedCell.isObstacle() && !isEditMode) {
+            switch (event.getAction()) {
+                case DragEvent.ACTION_DRAG_ENTERED:
+                    if (!targetCell.isObstacle()) targetCell.setBackgroundResource(R.drawable.cell_border_red);
+                    break;
+                case DragEvent.ACTION_DRAG_EXITED:
+                    if (!targetCell.isObstacle()) targetCell.setBackgroundResource(R.drawable.cell_border);
+                    break;
+                case DragEvent.ACTION_DROP:
+                    if (!targetCell.isObstacle()) {
+                        draggedCell.removeObstacle(false);
+                        targetCell.setObstacle(true);
+                        updateObstacleNumbers();
+                    } else {
+                        Toast.makeText(getContext(), "Move to a non-obstacle!", Toast.LENGTH_SHORT).show();
+                        draggedCell.animate().translationX(0).translationY(0).setDuration(150).start();
+                    }
+                    break;
+                case DragEvent.ACTION_DRAG_ENDED:
+                    if (!targetCell.isObstacle()) targetCell.setBackgroundResource(R.drawable.cell_border);
+                    break;
+            }
+        }
+
+        return true;
+    }
+
+    private boolean handleOutsideDrag(DragEvent event) {
+        if (isEditMode) return false;
+        if (event.getAction() == DragEvent.ACTION_DROP) {
+            float x = event.getX();
+            float y = event.getY();
+            if (x < arenaGrid.getLeft() || y < arenaGrid.getTop() || x > arenaGrid.getRight() || y > arenaGrid.getBottom()) {
+                SquareCell draggedCell = (SquareCell) event.getLocalState();
+                if (draggedCell != null && draggedCell.isObstacle()) {
+                    draggedCell.removeObstacle(true);
+                    updateObstacleNumbers();
+                    Toast.makeText(getContext(), "Obstacle removed!", Toast.LENGTH_SHORT).show();
+                }
+            }
+        }
+        return true;
     }
 
     private void setupXAxisLabels(int gridWidth) {
         xLabels.removeAllViews();
-
         for (int i = 1; i <= GRID_SIZE; i++) {
             TextView label = new TextView(getContext());
             label.setText(String.valueOf(i));
             label.setTextSize(10);
             label.setTextColor(getResources().getColor(android.R.color.black));
             label.setGravity(Gravity.CENTER);
-
-            // use weight instead of fixed width
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
             label.setLayoutParams(params);
-
             xLabels.addView(label);
         }
     }
 
-
     private void setupYAxisLabels(int gridHeight) {
         yLabels.removeAllViews();
-
-        for (int i = GRID_SIZE;i>=1;i--) {
+        for (int i = GRID_SIZE; i >= 1; i--) {
             TextView label = new TextView(getContext());
             label.setText(String.valueOf(i));
             label.setTextSize(10);
             label.setTextColor(getResources().getColor(android.R.color.black));
             label.setGravity(Gravity.CENTER);
-
-            // evenly distribute labels down the column
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, 0, 1f);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, 0, 1f);
             label.setLayoutParams(params);
-
             yLabels.addView(label);
         }
     }

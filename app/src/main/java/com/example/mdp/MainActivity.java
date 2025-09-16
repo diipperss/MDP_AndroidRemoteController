@@ -65,18 +65,32 @@ public class MainActivity extends AppCompatActivity {
         positionText = findViewById(R.id.positionText);
 
         arenaView.setOnObstacleClickListener((cell, obstacleNumber) -> {
+            // Make the clicked cell final so we can reference it inside the modal listener
+            final SquareCell selectedCell = cell;
+
+            // Create the modal instance with the obstacle number
             ObstacleModal modal = ObstacleModal.newInstance(obstacleNumber);
-            modal.show(getSupportFragmentManager(), "ObstacleModal");
+
+            // Set the listener to handle side selection
             modal.setOnSideSelectedListener((obsNum, side) -> {
-                // Update the obstacle’s face direction
-                for (int i = 0; i < arenaView.getChildCount(); i++) {
-                    SquareCell c = (SquareCell) arenaView.getChildAt(i);
-                    if (c.isObstacle() && c.getObstacleNumber() == obsNum) {
-                        c.setFaceDirection(side);
+                // Update the selected cell’s face direction based on the side chosen
+                switch (side) {
+                    case "TOP":
+                        selectedCell.setTargetFace(SquareCell.Face.TOP);
                         break;
-                    }
+                    case "BOTTOM":
+                        selectedCell.setTargetFace(SquareCell.Face.BOTTOM);
+                        break;
+                    case "LEFT":
+                        selectedCell.setTargetFace(SquareCell.Face.LEFT);
+                        break;
+                    case "RIGHT":
+                        selectedCell.setTargetFace(SquareCell.Face.RIGHT);
+                        break;
                 }
             });
+
+            // Show the modal only once after setting the listener
             modal.show(getSupportFragmentManager(), "ObstacleModal");
         });
 

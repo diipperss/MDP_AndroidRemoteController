@@ -26,12 +26,26 @@ public class SquareCell extends View {
     private int targetID = -1;  // -1 means no target assigned
     private Paint targetPaint;
 
-    public void setGridPosition(int x, int y) { gridX = x; gridY = y; }
-    public int getGridX() { return gridX; }
-    public int getGridY() { return gridY; }
+    public void setGridPosition(int x, int y) {
+        gridX = x;
+        gridY = y;
+    }
 
-    public void setFaceDirection(String dir) { faceDirection = dir; }
-    public String getFaceDirection() { return faceDirection; }
+    public int getGridX() {
+        return gridX;
+    }
+
+    public int getGridY() {
+        return gridY;
+    }
+
+    public void setFaceDirection(String dir) {
+        faceDirection = dir;
+    }
+
+    public String getFaceDirection() {
+        return faceDirection;
+    }
 
 
     public enum Face {
@@ -99,6 +113,7 @@ public class SquareCell extends View {
     public boolean isObstacle() {
         return isObstacle;
     }
+
     public void setTargetFace(Face face) {
         this.targetFace = face;
         invalidate();
@@ -127,7 +142,6 @@ public class SquareCell extends View {
         this.targetID = targetID;
         invalidate(); // redraw
     }
-
 
 
     @Override
@@ -173,53 +187,11 @@ public class SquareCell extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (isObstacle) {
-            if (!arenaView.isEditMode()) {
-                // Non-edit mode: allow drag only if moved enough
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        startX = event.getX();
-                        startY = event.getY();
-                        isDragging = false;
-                        return true;
-
-                    case MotionEvent.ACTION_MOVE:
-                        float dx = Math.abs(event.getX() - startX);
-                        float dy = Math.abs(event.getY() - startY);
-                        if (!isDragging && (dx > 10 || dy > 10)) { // threshold in pixels
-                            isDragging = true;
-                            startDragAndDrop(null, new DragShadowBuilder(this), this, 0);
-                        }
-                        return true;
-
-                    case MotionEvent.ACTION_UP:
-                        if (!isDragging) {
-                            // Treat as click for selection/removal
-                            if (!arenaView.isEditMode()) {
-                                arenaView.setSelectedCell(this);
-                            }
-                        }
-                        return true;
-                }
-            }else {
-                // Edit mode: swipe/tap to highlight face
-                if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                    float x = event.getX();
-                    float y = event.getY();
-                    float width = getWidth();
-                    float height = getHeight();
-
-                    if (y < height / 3) setTargetFace(Face.TOP);
-                    else if (y > 2 * height / 3) setTargetFace(Face.BOTTOM);
-                    else if (x < width / 2) setTargetFace(Face.LEFT);
-                    else setTargetFace(Face.RIGHT);
-
-                    return true;
-                }
-            }
+        if (event.getAction() == MotionEvent.ACTION_DOWN && isObstacle && !arenaView.isEditMode()) {
+            this.startDragAndDrop(null, new DragShadowBuilder(this), this, 0);
+            return true;
         }
         return super.onTouchEvent(event);
     }
 
 }
-
