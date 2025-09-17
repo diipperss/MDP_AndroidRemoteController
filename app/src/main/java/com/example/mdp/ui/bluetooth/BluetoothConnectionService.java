@@ -37,8 +37,14 @@ public class BluetoothConnectionService {
     public BluetoothConnectionService(Context context) {
         this.mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
         this.mContext = context;
-        startAcceptThread();
+        //startAcceptThread();
+
     }
+    public void connectToDevice(BluetoothDevice device) {
+        if (device == null) return;
+        startClientThread(device, UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"));
+    }
+
 
     // ===================== Permission Check =====================
     private boolean hasBluetoothConnectPermission() {

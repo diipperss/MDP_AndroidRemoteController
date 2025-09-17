@@ -187,7 +187,10 @@ public class BluetoothModal extends DialogFragment {
             connectingIntent.setPackage(requireContext().getPackageName());
             requireContext().sendBroadcast(connectingIntent);
 
-            service.startClientThread(selectedDevice, UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"));
+            //service.startClientThread(selectedDevice, UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"));
+
+            // Start client connection to the selected Pi device
+            service.connectToDevice(selectedDevice);
         });
 
 

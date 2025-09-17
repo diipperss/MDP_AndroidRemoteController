@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -187,6 +188,17 @@ public class MainActivity extends AppCompatActivity {
                         updateStatus(statusValue);
                     } else if (msg.startsWith("TARGET")) {
                         arenaView.handleTargetMessage(msg);
+                        appendMessage(msg);
+                    } else if (msg.equals("REQUEST_ARENA")) { //need to check with rpi
+                        if (!BluetoothConnectionService.isConnected()) {
+                            Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+
+                        String arenaData = arenaView.getArenaDataString();
+                        BluetoothConnectionService.write(arenaData.getBytes(Charset.defaultCharset()));
+                        Toast.makeText(MainActivity.this, "Arena data sent!", Toast.LENGTH_SHORT).show();
+                        //arenaView.handleTargetMessage(msg);
                         appendMessage(msg);
                     } else {
                         appendMessage("Received: " + msg.trim());
