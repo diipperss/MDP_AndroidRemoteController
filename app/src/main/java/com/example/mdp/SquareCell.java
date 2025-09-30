@@ -76,8 +76,8 @@ public class SquareCell extends View {
         numberPaint.setTextAlign(Paint.Align.LEFT);
         numberPaint.setFakeBoldText(true);
         targetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        targetPaint.setColor(Color.WHITE);
-        targetPaint.setTextSize(40f); // bigger font
+        targetPaint.setColor(Color.GREEN);
+        targetPaint.setTextSize(20f); // bigger font
         targetPaint.setTextAlign(Paint.Align.CENTER);
         targetPaint.setFakeBoldText(true);
     }

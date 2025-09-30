@@ -15,6 +15,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import androidx.annotation.Nullable;
 
 public class ArenaView extends LinearLayout {
@@ -51,6 +54,24 @@ public class ArenaView extends LinearLayout {
     public ArenaView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         init(context);
+    }
+
+    public int getCarX() {
+        return carX;
+    }
+
+    public int getCarY() {
+        return carY;
+    }
+
+    public double getCarTheta() {
+        switch (directionValue) {
+            case 0: return 0.0;   // UP
+            case 1: return 90.0;  // RIGHT
+            case 2: return 180.0; // DOWN
+            case 3: return 270.0; // LEFT
+            default: return 0.0;
+        }
     }
 
     private void init(Context context) {
@@ -319,6 +340,18 @@ public class ArenaView extends LinearLayout {
         }
     }
 
+    // Collect all obstacle cells for JSON export
+    public List<SquareCell> getAllObstacleCells() {
+        List<SquareCell> obstacles = new ArrayList<>();
+        for (int i = 0; i < arenaGrid.getChildCount(); i++) {
+            SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
+            if (cell.isObstacle()) {
+                obstacles.add(cell);
+            }
+        }
+        return obstacles;
+    }
+
     public boolean isEditMode() {
         return isEditMode;
     }
@@ -449,6 +482,7 @@ public class ArenaView extends LinearLayout {
         return sb.toString();
     }
 
+    /* No longer used, only for debugging
     public void updateTargetID(int obstacleNumber, int targetID) {
         for (int i = 0; i < arenaGrid.getChildCount(); i++) {
             SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
@@ -458,10 +492,20 @@ public class ArenaView extends LinearLayout {
             }
         }
     }
+    */
 
+    public void updateTargetIDByCoords(int x, int y, int targetID) {
+        for (int i = 0; i < arenaGrid.getChildCount(); i++) {
+            SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
+            if (cell.isObstacle() && cell.getGridX() == x && cell.getGridY() == y) {
+                cell.setTargetID(targetID);
+                break;
+            }
+        }
+    }
 
     public interface OnTargetReceivedListener {
-        void onTargetReceived(int obstacleNumber, int targetID);
+        void onTargetReceived(int x, int y, int targetID);
     }
 
     private OnTargetReceivedListener targetListener;
@@ -471,17 +515,18 @@ public class ArenaView extends LinearLayout {
     }
 
     public void handleTargetMessage(String message) {
-        // Accept "TARGET 1 4" or "TARGET,1,4"
+        // Accept "TARGET x y ID" or "TARGET,x,y,ID"
         String[] parts = message.trim().split("[,\\s]+");
 
-        if (parts.length == 3) {
+        if (parts.length == 4 && parts[0].equals("TARGET")) {
             try {
-                int obstacleNum = Integer.parseInt(parts[1].trim());
-                int targetID = Integer.parseInt(parts[2].trim());
-                updateTargetID(obstacleNum, targetID);
+                int x = Integer.parseInt(parts[1].trim());
+                int y = Integer.parseInt(parts[2].trim());
+                int targetID = Integer.parseInt(parts[3].trim());
+                updateTargetIDByCoords(x, y, targetID);
 
                 if (targetListener != null) {
-                    targetListener.onTargetReceived(obstacleNum, targetID);
+                    targetListener.onTargetReceived(x, y, targetID);
                 }
             } catch (NumberFormatException e) {
                 e.printStackTrace();

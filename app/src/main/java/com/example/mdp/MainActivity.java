@@ -29,6 +29,10 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mdp.ui.bluetooth.BluetoothConnectionService;
@@ -134,12 +138,18 @@ public class MainActivity extends AppCompatActivity {
                 int y = coords[1];
                 String msg = "Added obstacle on " + x + " " + y;
 
+                // Only show locally
+                appendMessage(msg);
+                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+
+                /*
                 if (BluetoothConnectionService.isConnected()) {
                     BluetoothConnectionService.write(msg.getBytes(Charset.defaultCharset()));
                     appendMessage("Sent: " + msg);
                 } else {
                     Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
                 }
+                */
             }
         });
 
@@ -158,9 +168,10 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            String arenaData = arenaView.getArenaDataString();
-            BluetoothConnectionService.write(arenaData.getBytes(Charset.defaultCharset()));
-            Toast.makeText(MainActivity.this, "Arena data sent!", Toast.LENGTH_SHORT).show();
+            String jsonMsg = buildArenaJson(); // Convert to string
+            BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
+            Toast.makeText(MainActivity.this, "Arena JSON sent!", Toast.LENGTH_SHORT).show();
+            appendMessage("Sent JSON: " + jsonMsg);
         });
 
         messageOutput = findViewById(R.id.messageOutput);
@@ -307,5 +318,43 @@ public class MainActivity extends AppCompatActivity {
         unregisterReceiver(incomingMessageReceiver);
     }
 
+    private String mapFaceToSide(String faceDirection) {
+        switch (faceDirection) {
+            case "UP": return "N";
+            case "DOWN": return "S";
+            case "LEFT": return "W";
+            case "RIGHT": return "E";
+            default: return "N"; // fallback
+        }
+    }
+
+    private String buildArenaJson() {
+        try {
+            JSONObject root = new JSONObject();
+
+            // Robot start position (convert grid to cm: x*10, y*10)
+            JSONObject start = new JSONObject();
+            start.put("x", arenaView.getCarX() * 10);
+            start.put("y", arenaView.getCarY() * 10);
+            start.put("theta", arenaView.getCarTheta());
+            root.put("start", start);
+
+            // Obstacles
+            JSONArray obstaclesArr = new JSONArray();
+            for (SquareCell cell : arenaView.getAllObstacleCells()) {
+                JSONObject obs = new JSONObject();
+                obs.put("x", cell.getGridX() * 10);
+                obs.put("y", cell.getGridY() * 10);
+                obs.put("image_side", mapFaceToSide(cell.getFaceDirection()));
+                obstaclesArr.put(obs);
+            }
+            root.put("obstacles", obstaclesArr);
+
+            return root.toString();
+        } catch (JSONException e) {
+            e.printStackTrace();
+            return "{}";
+        }
+    }
 
 }
