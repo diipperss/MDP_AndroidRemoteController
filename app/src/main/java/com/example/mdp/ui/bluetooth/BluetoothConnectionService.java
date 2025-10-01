@@ -55,6 +55,14 @@ public class BluetoothConnectionService {
         return true; // pre-Android 12, automatically granted
     }
 
+    private boolean hasBluetoothScanPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            return mContext.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        return true; // pre-Android 12, automatically granted
+    }
+
     // ===================== Accept Thread (Server) =====================
     private class AcceptThread extends Thread {
         private final BluetoothServerSocket serverSocket;

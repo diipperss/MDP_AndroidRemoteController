@@ -235,6 +235,14 @@ public class BluetoothModal extends DialogFragment {
 
 
         requireContext().registerReceiver(discoveryReceiver, new IntentFilter(BluetoothDevice.ACTION_FOUND));
+
+        // Add permission guard right before starting discovery
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+            Log.e(TAG, "Missing BLUETOOTH_SCAN permission, cannot start discovery");
+            return;
+        }
+
         bluetoothAdapter.startDiscovery();
     }
 
