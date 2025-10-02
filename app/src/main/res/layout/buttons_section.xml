@@ -90,18 +90,20 @@
         android:textSize="13sp" />
 
     <Button
+        android:id="@+id/task_1"
         android:layout_width="85dp"
         android:layout_height="46dp"
-        android:text="Ex"
+        android:text="Task 1"
         android:textSize="14sp"
         android:textColor="@color/black"
         android:background="@drawable/rounded_button"
         android:layout_marginBottom="6dp"/>
 
     <Button
+        android:id="@+id/task_2"
         android:layout_width="85dp"
         android:layout_height="46dp"
-        android:text="FP"
+        android:text="Task 2"
         android:textSize="14sp"
         android:textColor="@color/black"
         android:background="@drawable/rounded_button"

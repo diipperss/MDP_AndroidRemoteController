@@ -126,11 +126,19 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String jsonMsg = buildArenaJson();
+            String jsonMsg = "ARENA_DATA" + buildArenaJson();
             BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
             Toast.makeText(MainActivity.this, "Arena JSON sent!", Toast.LENGTH_SHORT).show();
             appendMessage("Sent JSON: " + jsonMsg);
         });
+
+        Button sendBtn = findViewById(R.id.task_1);
+        sendBtn.setOnClickListener(v -> {
+            if (!BluetoothConnectionService.isConnected()) {
+                Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();return;}
+                String jsonMsg = "START TASK1";
+                BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));    Toast.makeText(MainActivity.this, "Loading Task 1!",
+                        Toast.LENGTH_SHORT).show();    appendMessage("Sent JSON: " + jsonMsg);});
 
         messageOutput = findViewById(R.id.messageOutput);
         messageScroll = findViewById(R.id.messageScroll);
@@ -140,6 +148,7 @@ public class MainActivity extends AppCompatActivity {
 
         sendBtn.setOnClickListener(v -> sendMessage());
         messageInput.setOnEditorActionListener((v, actionId, event) -> { sendMessage(); return true; });
+
 
         // Incoming messages
         incomingMessageReceiver = new BroadcastReceiver() {
@@ -158,10 +167,10 @@ public class MainActivity extends AppCompatActivity {
                         Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    String arenaData = arenaView.getArenaDataString();
-                    BluetoothConnectionService.write(arenaData.getBytes(Charset.defaultCharset()));
-                    Toast.makeText(MainActivity.this, "Arena data sent!", Toast.LENGTH_SHORT).show();
-                    appendMessage(msg);
+                    String jsonMsg = buildArenaJson();
+                    BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
+                    Toast.makeText(MainActivity.this, "Arena JSON sent!", Toast.LENGTH_SHORT).show();
+                    appendMessage("Sent JSON: " + jsonMsg);
                 } else {
                     appendMessage("Received: " + msg.trim());
                 }
