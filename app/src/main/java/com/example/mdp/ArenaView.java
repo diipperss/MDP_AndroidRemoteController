@@ -301,7 +301,7 @@ public class ArenaView extends LinearLayout {
     }
 
     private void updateObstacleNumbers() {
-        int number = 1;
+        int number = 0;
         for (int i = 0; i < arenaGrid.getChildCount(); i++) {
             SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
             if (cell.isObstacle()) {
