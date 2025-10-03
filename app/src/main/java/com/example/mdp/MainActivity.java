@@ -300,6 +300,7 @@ public class MainActivity extends AppCompatActivity {
             JSONArray obstaclesArr = new JSONArray();
             for (SquareCell cell : arenaView.getAllObstacleCells()) {
                 JSONObject obs = new JSONObject();
+                obs.put("obstacle_id", cell.getObstacleNumber());
                 obs.put("x", cell.getGridX() * 10);
                 obs.put("y", cell.getGridY() * 10);
                 obs.put("image_side", mapFaceToSide(cell.getFaceDirection()));
