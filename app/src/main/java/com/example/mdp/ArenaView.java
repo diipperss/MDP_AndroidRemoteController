@@ -436,52 +436,6 @@ public class ArenaView extends LinearLayout {
         }
     }
 
-    public String getArenaDataString() {
-        StringBuilder sb = new StringBuilder();
-
-        // Convert directionValue → direction string
-        switch (directionValue) {
-            case 0:
-                carDirection = "UP";
-                break;
-            case 1:
-                carDirection = "RIGHT";
-                break;
-            case 2:
-                carDirection = "DOWN";
-                break;
-            case 3:
-                carDirection = "LEFT";
-                break;
-            default:
-                carDirection = "UP"; // fallback
-                break;
-        }
-        // Robot info
-        sb.append("ROBOT ")
-                .append(carX).append(" ")
-                .append(carY).append(" ")
-                .append(carDirection)
-                .append("\n");
-
-        // Obstacle info
-        int obstacleNumber = 1;
-        for (int i = 0; i < arenaGrid.getChildCount(); i++) {
-            SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
-            if (cell.isObstacle()) {
-                sb.append("OBS")
-                        .append(obstacleNumber).append(" ")
-                        .append(cell.getGridX()).append(" ")
-                        .append(cell.getGridY()).append(" ")
-                        .append(cell.getFaceDirection())
-                        .append("\n");
-                obstacleNumber++;
-            }
-        }
-
-        return sb.toString();
-    }
-
     /* No longer used, only for debugging
     public void updateTargetID(int obstacleNumber, int targetID) {
         for (int i = 0; i < arenaGrid.getChildCount(); i++) {
