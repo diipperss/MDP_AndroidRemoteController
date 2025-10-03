@@ -461,23 +461,20 @@ public class ArenaView extends LinearLayout {
 
     public void handleTargetMessage(String message) {
 
-        message = message.trim();
-
         // JSON format
         try {
-            if (message.startsWith("{")) {
-                JSONObject obj = new JSONObject(message);
-                if (obj.has("type") && obj.getString("type").equals("TARGET")) {
-                    int obstacle_id = obj.getInt("obstacle_id");
-                    int target_id = obj.getInt("target_id");
+            JSONObject obj = new JSONObject(message);
 
-                    updateTargetID(obstacle_id, target_id);
+            if (obj.has("type") && obj.getString("type").equals("TARGET")) {
+                int obstacle_id = obj.getInt("obstacle_id");
+                int target_id = obj.getInt("target_id");
 
-                    if (targetListener != null) {
-                        targetListener.onTargetReceived(obstacle_id, target_id);
-                    }
-                    return;
+                updateTargetID(obstacle_id, target_id);
+
+                if (targetListener != null) {
+                    targetListener.onTargetReceived(obstacle_id, target_id);
                 }
+                return;
             }
         } catch (JSONException e) {
             e.printStackTrace();

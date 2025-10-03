@@ -149,14 +149,14 @@ public class SquareCell extends View {
         super.onDraw(canvas);
 
         // Draw obstacle number in top-left if targetID not set
-        if (isObstacle && targetID == -1 && obstacleNumber > 0) {
+        if (isObstacle && targetID == -1 && obstacleNumber >= 0) {
             float paddingLeft = 3f;
             float paddingTop = 15f;
             canvas.drawText(String.valueOf(obstacleNumber), paddingLeft, paddingTop, numberPaint);
         }
 
         // Draw target ID in center if assigned
-        if (isObstacle && targetID > 0) {
+        if (isObstacle && targetID >= 0) {
             float centerX = getWidth() / 2f;
             float centerY = getHeight() / 2f - ((targetPaint.descent() + targetPaint.ascent()) / 2);
             canvas.drawText(String.valueOf(targetID), centerX, centerY, targetPaint);
