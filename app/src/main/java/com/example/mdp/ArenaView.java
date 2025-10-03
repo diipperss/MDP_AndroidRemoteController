@@ -14,6 +14,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import org.json.JSONObject;
+import org.json.JSONException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -482,7 +484,7 @@ public class ArenaView extends LinearLayout {
         return sb.toString();
     }
 
-    /* No longer used, only for debugging
+    // Update targetID based on obstacleID
     public void updateTargetID(int obstacleNumber, int targetID) {
         for (int i = 0; i < arenaGrid.getChildCount(); i++) {
             SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
@@ -492,20 +494,9 @@ public class ArenaView extends LinearLayout {
             }
         }
     }
-    */
-
-    public void updateTargetIDByCoords(int x, int y, int targetID) {
-        for (int i = 0; i < arenaGrid.getChildCount(); i++) {
-            SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
-            if (cell.isObstacle() && cell.getGridX() == x && cell.getGridY() == y) {
-                cell.setTargetID(targetID);
-                break;
-            }
-        }
-    }
 
     public interface OnTargetReceivedListener {
-        void onTargetReceived(int x, int y, int targetID);
+        void onTargetReceived(int obstacle_id, int target_id);
     }
 
     private OnTargetReceivedListener targetListener;
@@ -515,7 +506,31 @@ public class ArenaView extends LinearLayout {
     }
 
     public void handleTargetMessage(String message) {
-        // Accept "TARGET x y ID" or "TARGET,x,y,ID"
+
+        message = message.trim();
+
+        // JSON format
+        try {
+            if (message.startsWith("{")) {
+                JSONObject obj = new JSONObject(message);
+                if (obj.has("type") && obj.getString("type").equals("TARGET")) {
+                    int obstacle_id = obj.getInt("obstacle_id");
+                    int target_id = obj.getInt("target_id");
+
+                    updateTargetID(obstacle_id, target_id);
+
+                    if (targetListener != null) {
+                        targetListener.onTargetReceived(obstacle_id, target_id);
+                    }
+                    return;
+                }
+            }
+        } catch (JSONException e) {
+            e.printStackTrace();
+        }
+
+        /* No longer used, but kept for reference
+        Accept "TARGET x y ID" or "TARGET,x,y,ID"
         String[] parts = message.trim().split("[,\\s]+");
 
         if (parts.length == 4 && parts[0].equals("TARGET")) {
@@ -532,6 +547,7 @@ public class ArenaView extends LinearLayout {
                 e.printStackTrace();
             }
         }
+        */
     }
 
 }
