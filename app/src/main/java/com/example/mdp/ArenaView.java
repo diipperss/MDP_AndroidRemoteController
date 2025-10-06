@@ -367,6 +367,7 @@ public class ArenaView extends LinearLayout {
             SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
             cell.removeObstacle(false);
             cell.setObstacleNumber(-1);
+            cell.setTargetID(-1);
         }
         updateCarPosition(false);
         Toast.makeText(getContext(), "Arena has been reset!", Toast.LENGTH_SHORT).show();
