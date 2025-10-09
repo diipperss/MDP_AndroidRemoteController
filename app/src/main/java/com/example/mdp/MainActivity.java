@@ -126,7 +126,7 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String jsonMsg = "ARENA_DATA" + buildArenaJson();
+            String jsonMsg = buildArenaJson();
             BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
             Toast.makeText(MainActivity.this, "Arena JSON sent!", Toast.LENGTH_SHORT).show();
             appendMessage("Sent JSON: " + jsonMsg);
@@ -159,9 +159,9 @@ public class MainActivity extends AppCompatActivity {
                 if (msg.startsWith("STATUS") && msg.endsWith("END")) {
                     String statusValue = msg.replace("STATUS","").replace("END","").trim();
                     updateStatus(statusValue);
-                } else if (msg.startsWith("TARGET")) {
+                } else if (msg.trim().startsWith("{")) {
                     arenaView.handleTargetMessage(msg);
-                    appendMessage(msg);
+                    appendMessage("Received JSON: " + msg);
                 } else if (msg.equals("REQUEST_ARENA")) {
                     if (!BluetoothConnectionService.isConnected()) {
                         Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();

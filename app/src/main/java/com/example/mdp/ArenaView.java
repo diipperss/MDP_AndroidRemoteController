@@ -18,6 +18,8 @@ import org.json.JSONObject;
 import org.json.JSONException;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import androidx.annotation.Nullable;
@@ -37,6 +39,8 @@ public class ArenaView extends LinearLayout {
     private boolean isEditMode = false;
     private int directionValue = 0;
     private View highlightView;
+    private int counter=0;
+    private List<SquareCell> obstacles = new ArrayList<>();
 
     // Listener for obstacle clicks
     public interface OnObstacleClickListener {
@@ -68,11 +72,11 @@ public class ArenaView extends LinearLayout {
 
     public double getCarTheta() {
         switch (directionValue) {
-            case 0: return 0.0;   // UP
-            case 1: return 90.0;  // RIGHT
-            case 2: return 180.0; // DOWN
-            case 3: return 270.0; // LEFT
-            default: return 0.0;
+            case 0: return Math.toRadians(90);   // UP
+            case 1: return Math.toRadians(0);  // RIGHT
+            case 2: return Math.toRadians(270); // DOWN
+            case 3: return Math.toRadians(180); // LEFT
+            default: return Math.toRadians(0);
         }
     }
 
@@ -174,9 +178,24 @@ public class ArenaView extends LinearLayout {
                     break;
                 case DragEvent.ACTION_DROP:
                     if (!targetCell.isObstacle()) {
+                        int oldId = draggedCell.getObstacleNumber();
+
+                        // remove old obstacle visually and logically
                         draggedCell.removeObstacle(false);
+
+                        // place obstacle at new location
                         targetCell.setObstacle(true);
-                        updateObstacleNumbers();
+                        targetCell.setObstacleNumber(oldId);
+                        targetCell.setTargetID(draggedCell.getTargetID());
+
+                        // update obstacle list reference
+                        for (int i = 0; i < obstacles.size(); i++) {
+                            if (obstacles.get(i).getObstacleNumber() == oldId) {
+                                obstacles.set(i, targetCell);
+                                break;
+                            }
+                        }
+
                     } else {
                         Toast.makeText(getContext(), "Move to a non-obstacle!", Toast.LENGTH_SHORT).show();
                         draggedCell.animate().translationX(0).translationY(0).setDuration(150).start();
@@ -193,19 +212,76 @@ public class ArenaView extends LinearLayout {
 
     private boolean handleOutsideDrag(DragEvent event) {
         if (isEditMode) return false;
+
         if (event.getAction() == DragEvent.ACTION_DROP) {
             float x = event.getX();
             float y = event.getY();
             if (x < arenaGrid.getLeft() || y < arenaGrid.getTop() || x > arenaGrid.getRight() || y > arenaGrid.getBottom()) {
                 SquareCell draggedCell = (SquareCell) event.getLocalState();
                 if (draggedCell != null && draggedCell.isObstacle()) {
+
+                    // remove obstacle from grid
                     draggedCell.removeObstacle(true);
-                    updateObstacleNumbers();
+                    draggedCell.setObstacleNumber(-1);
+                    draggedCell.setTargetID(-1);
+
+                    // remove from list
+                    obstacles.remove(draggedCell);
+
+                    // rebuild list and collapse IDs
+                    reindexObstacles();
+
                     Toast.makeText(getContext(), "Obstacle removed!", Toast.LENGTH_SHORT).show();
                 }
             }
         }
         return true;
+    }
+
+    private void removeObstacleFromList(int removeId) {
+        for (int i = 0; i < obstacles.size(); i++) {
+            SquareCell cell = obstacles.get(i);
+            if (cell.getObstacleID() == removeId) {
+                obstacles.remove(i);
+                break;
+            }
+        }
+
+        // reassign sequential IDs after removal
+        for (int i = 0; i < obstacles.size(); i++) {
+            SquareCell cell = obstacles.get(i);
+            cell.setObstacleID(i);
+            cell.invalidate();
+        }
+
+        counter = obstacles.size();
+    }
+
+    // rescan grid, sort by current ID, and collapse IDs to 0...n-1
+    private void reindexObstacles() {
+        List<SquareCell> list = new ArrayList<>();
+        for (int i = 0; i < arenaGrid.getChildCount(); i++) {
+            SquareCell c = (SquareCell) arenaGrid.getChildAt(i);
+            if (c.isObstacle()) list.add(c);
+        }
+
+        // sort by each cell's currently drawn ID so relative order is preserved
+        Collections.sort(list, Comparator.comparingInt(SquareCell::getObstacleNumber));
+
+        // collapse to 0..n-1 and redraw
+        for (int i = 0; i < list.size(); i++) {
+            SquareCell c = list.get(i);
+            c.setObstacleNumber(i);
+            c.invalidate();
+        }
+
+        // replace the in-memory list and fix the counter
+        obstacles.clear();
+        obstacles.addAll(list);
+        counter = obstacles.size();
+
+        // refresh the whole grid
+        arenaGrid.invalidate();
     }
 
     private void setupXAxisLabels(int gridWidth) {
@@ -284,18 +360,25 @@ public class ArenaView extends LinearLayout {
         }
     }
 
+    //change for video ppt
     public int[] addObstacle(){
         if (selectedCell != null) { //check if cell is selected currently
             if (selectedCell.isObstacle()){
                 Toast.makeText(getContext(), "Already an obstacle!", Toast.LENGTH_SHORT).show();
             }
             selectedCell.setObstacle(true); //mark that cell as obstacle
+            selectedCell.setObstacleNumber(counter);
+            obstacles.add(selectedCell);
+
+            counter++; //comment this for video ppt
+
+
 
             int x = selectedCell.getGridX();
             int y = selectedCell.getGridY();
 
             selectedCell = null; // clear selection after marking as obstacle
-            updateObstacleNumbers();
+            //updateObstacleNumbers(); //uncomment this for video ppt
 
             return new int[]{x, y}; // return coordinates
         }
@@ -303,15 +386,7 @@ public class ArenaView extends LinearLayout {
     }
 
     private void updateObstacleNumbers() {
-        int number = 0;
-        for (int i = 0; i < arenaGrid.getChildCount(); i++) {
-            SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
-            if (cell.isObstacle()) {
-                cell.setObstacleNumber(number++);
-            } else {
-                cell.setObstacleNumber(-1);
-            }
-        }
+        reindexObstacles();
     }
 
 
@@ -344,6 +419,7 @@ public class ArenaView extends LinearLayout {
 
     // Collect all obstacle cells for JSON export
     public List<SquareCell> getAllObstacleCells() {
+        /*
         List<SquareCell> obstacles = new ArrayList<>();
         for (int i = 0; i < arenaGrid.getChildCount(); i++) {
             SquareCell cell = (SquareCell) arenaGrid.getChildAt(i);
@@ -351,6 +427,7 @@ public class ArenaView extends LinearLayout {
                 obstacles.add(cell);
             }
         }
+        */
         return obstacles;
     }
 
@@ -369,6 +446,8 @@ public class ArenaView extends LinearLayout {
             cell.setObstacleNumber(-1);
             cell.setTargetID(-1);
         }
+        counter = 0;
+        obstacles.clear();
         updateCarPosition(false);
         Toast.makeText(getContext(), "Arena has been reset!", Toast.LENGTH_SHORT).show();
     }

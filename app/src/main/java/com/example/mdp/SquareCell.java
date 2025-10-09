@@ -39,6 +39,14 @@ public class SquareCell extends View {
         return gridY;
     }
 
+    public int getObstacleID() {
+        return obstacleNumber;
+    }
+
+    public void setObstacleID(int id) {
+        this.obstacleNumber = id;
+    }
+
     public void setFaceDirection(String dir) {
         faceDirection = dir;
     }
@@ -143,6 +151,9 @@ public class SquareCell extends View {
         invalidate(); // redraw
     }
 
+    public int getTargetID() {
+        return targetID;
+    }
 
     @Override
     protected void onDraw(Canvas canvas) {
