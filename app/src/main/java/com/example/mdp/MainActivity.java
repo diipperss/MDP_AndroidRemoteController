@@ -136,9 +136,23 @@ public class MainActivity extends AppCompatActivity {
         sendBtn.setOnClickListener(v -> {
             if (!BluetoothConnectionService.isConnected()) {
                 Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();return;}
-                String jsonMsg = "START TASK1";
-                BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));    Toast.makeText(MainActivity.this, "Loading Task 1!",
-                        Toast.LENGTH_SHORT).show();    appendMessage("Sent JSON: " + jsonMsg);});
+            String jsonMsg = "START TASK1";
+            BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
+            Toast.makeText(MainActivity.this, "Loading Task 1!", Toast.LENGTH_SHORT).show();
+            appendMessage("Sent JSON: " + jsonMsg);
+        });
+
+        Button task2Btn = findViewById(R.id.task_2);
+        task2Btn.setOnClickListener(v -> {
+            if (!BluetoothConnectionService.isConnected()) {
+                Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String jsonMsg = "START TASK2";
+            BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
+            Toast.makeText(MainActivity.this, "Loading Task 2!", Toast.LENGTH_SHORT).show();
+            appendMessage("Sent JSON: " + jsonMsg);
+        });
 
         messageOutput = findViewById(R.id.messageOutput);
         messageScroll = findViewById(R.id.messageScroll);

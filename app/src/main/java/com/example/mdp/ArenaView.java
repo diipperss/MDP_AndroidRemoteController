@@ -186,6 +186,7 @@ public class ArenaView extends LinearLayout {
                         // place obstacle at new location
                         targetCell.setObstacle(true);
                         targetCell.setObstacleNumber(oldId);
+                        targetCell.setObstacleID(oldId);
                         targetCell.setTargetID(draggedCell.getTargetID());
 
                         // update obstacle list reference
@@ -272,6 +273,7 @@ public class ArenaView extends LinearLayout {
         for (int i = 0; i < list.size(); i++) {
             SquareCell c = list.get(i);
             c.setObstacleNumber(i);
+            c.setObstacleID(i);
             c.invalidate();
         }
 
@@ -369,6 +371,7 @@ public class ArenaView extends LinearLayout {
             selectedCell.setObstacle(true); //mark that cell as obstacle
             selectedCell.setObstacleNumber(counter);
             obstacles.add(selectedCell);
+            Toast.makeText(getContext(), "obstaacle id: "+selectedCell.getObstacleNumber()+" added!", Toast.LENGTH_SHORT).show();
 
             counter++; //comment this for video ppt
 
@@ -428,6 +431,7 @@ public class ArenaView extends LinearLayout {
             }
         }
         */
+
         return obstacles;
     }
 
