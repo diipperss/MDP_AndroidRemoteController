@@ -33,7 +33,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Android Remote Controller"
-            android:textColor="@color/blue"
+            android:textColor="@color/teal_700"
             android:textSize="18sp" />
     </LinearLayout>
 
@@ -72,7 +72,8 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="horizontal"
-        android:layout_marginTop="8dp">
+        android:layout_marginTop="8dp"
+        android:weightSum="2">
 
         <!-- Chat section -->
         <LinearLayout
@@ -80,49 +81,61 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="8dp"
+            android:background="@drawable/bg_card"
+            android:elevation="3dp">
 
             <ScrollView
                 android:id="@+id/messageScroll"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:background="#EEEEEE"
+                android:background="#FAFAFA"
                 android:fillViewport="true"
-                android:scrollbars="vertical">
+                android:scrollbars="vertical"
+                android:padding="8dp">
 
                 <TextView
                     android:id="@+id/messageOutput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:padding="8dp"
+                    android:gravity="start|top"
                     android:text="Output messages will appear here..."
-                    android:gravity="start|top"/>
+                    android:textColor="@android:color/black"
+                    android:textSize="14sp"/>
             </ScrollView>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:paddingTop="4dp">
+                android:layout_marginTop="8dp">
 
                 <EditText
                     android:id="@+id/messageInput"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:background="@drawable/bg_input_field"
                     android:hint="Type a message..."
                     android:imeOptions="actionSend"
                     android:inputType="text"
-                    android:padding="8dp"
-                    android:background="@android:drawable/edit_text"
-                    android:maxLines="3" />
+                    android:maxLines="3"
+                    android:padding="12dp"
+                    android:textColor="@android:color/black"/>
 
-                <Button
+                <ImageButton
                     android:id="@+id/sendBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Send" />
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_send_button"
+                    android:src="@drawable/send_button"
+                    android:scaleType="centerInside"
+                    android:textColor="@android:color/white"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="10dp"
+                    android:elevation="3dp"/>
             </LinearLayout>
         </LinearLayout>
 
@@ -141,5 +154,6 @@
         </LinearLayout>
 
     </LinearLayout>
+
 
 </LinearLayout>
