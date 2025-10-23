@@ -31,71 +31,85 @@ import androidx.fragment.app.DialogFragment;
 import com.example.mdp.R;
 
 import java.util.ArrayList;
-import java.util.UUID;
 
 public class BluetoothModal extends DialogFragment {
 
     private static final String TAG = "Debugging Tag";
-    private int selectedPosition = -1; // -1 means no device selected
+
+    private int selectedPosition = -1;
     private BluetoothAdapter bluetoothAdapter;
     private ArrayAdapter<String> deviceAdapter;
     private ArrayList<String> deviceList;
     private BroadcastReceiver discoveryReceiver;
     private BroadcastReceiver statusReceiver;
+
     private BluetoothDevice selectedDevice;
+    private TextView statusText;
+    private Button connectBtn;      // single button: Connect OR Disconnect
+    private Button searchBtn;
+
+    // Live state updates from the service (internal app broadcast)
+    private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            boolean connected = i.getBooleanExtra("connected", false);
+            updateUiForState(connected, /*connecting*/ false);
+        }
+    };
+
+    @Override public void onStart() {
+        super.onStart();
+        IntentFilter f = new IntentFilter(BluetoothConnectionService.ACTION_CONNECTION_STATE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requireContext().registerReceiver(stateReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            requireContext().registerReceiver(stateReceiver, f);
+        }
+    }
+
+    @Override public void onStop() {
+        super.onStop();
+        try { requireContext().unregisterReceiver(stateReceiver); } catch (IllegalArgumentException ignored) {}
+    }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        LayoutInflater inflater = requireActivity().getLayoutInflater();
-        View view = inflater.inflate(R.layout.bluetooth_modal, null);
+        View view = LayoutInflater.from(requireContext()).inflate(R.layout.bluetooth_modal, null);
 
         ListView recentDevicesList = view.findViewById(R.id.recent_devices_list);
-        Button searchBtn = view.findViewById(R.id.btn_search);
-        Button connectBtn = view.findViewById(R.id.btn_connect);
-        TextView statusText = view.findViewById(R.id.statusTextView);
+        searchBtn  = view.findViewById(R.id.btn_search);
+        connectBtn = view.findViewById(R.id.btn_connect);
+        statusText = view.findViewById(R.id.statusTextView);
 
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
         deviceList = new ArrayList<>();
 
-        //highlight selected device in grey
+        // Highlight selected device
         deviceAdapter = new ArrayAdapter<String>(requireContext(),
                 android.R.layout.simple_list_item_1, deviceList) {
-            @NonNull
-            @Override
+            @NonNull @Override
             public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
-                View view = super.getView(position, convertView, parent);
-                if (position == selectedPosition) {
-                    view.setBackgroundColor(0xFFB0B0B0); // grey
-                } else {
-                    view.setBackgroundColor(0x00000000); // transparent
-                }
-                return view;
+                View row = super.getView(position, convertView, parent);
+                row.setBackgroundColor(position == selectedPosition ? 0xFFB0B0B0 : 0x00000000);
+                return row;
             }
         };
         recentDevicesList.setAdapter(deviceAdapter);
 
-        recentDevicesList.setOnItemClickListener((parent, view1, position, id) -> {
-            selectedPosition = position; // highlight selected
+        recentDevicesList.setOnItemClickListener((parent, v1, position, id) -> {
+            selectedPosition = position;
             deviceAdapter.notifyDataSetChanged();
-
-            // Extract the device info string
-            String info = deviceList.get(position); // "DeviceName (MAC)"
-            String mac = info.substring(info.indexOf('(') + 1, info.indexOf(')'));
-
-            // Find the BluetoothDevice by MAC address
+            String info = deviceList.get(position);               // "Name (MAC)"
+            String mac  = info.substring(info.indexOf('(')+1, info.indexOf(')'));
             selectedDevice = bluetoothAdapter.getRemoteDevice(mac);
         });
 
-
-        // BroadcastReceiver for discovered devices
+        // Discovered devices
         discoveryReceiver = new BroadcastReceiver() {
             @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                String action = intent.getAction();
-                if (BluetoothDevice.ACTION_FOUND.equals(action)) {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (BluetoothDevice.ACTION_FOUND.equals(intent.getAction())) {
                     BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
                     if (device != null) {
                         String name = device.getName() != null ? device.getName() : "Unknown";
@@ -109,113 +123,127 @@ public class BluetoothModal extends DialogFragment {
             }
         };
 
-        // Status Receiver
+        // Status (your existing app-local broadcast)
         statusReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
+            @Override public void onReceive(Context context, Intent intent) {
                 String status = intent.getStringExtra("Status");
-                Log.e(TAG, "statustextreceived " + status);
+                Log.d(TAG, "ConnectionStatus: " + status);
                 switch (status) {
                     case "searching":
-                        statusText.setText("Searching...");
-                        statusText.setTextColor(Color.parseColor("#D45769"));
-                        break;
-                    case "connected":
-                        String deviceName = intent.getStringExtra("DeviceName");
-                        statusText.setText("Connected to " + deviceName);
-                        statusText.setTextColor(Color.parseColor("#5D6E1E"));
+                        setStatus("Searching...", "#D45769");
                         break;
                     case "connecting":
-                        statusText.setText("Connecting...");
-                        statusText.setTextColor(Color.parseColor("#E69D45"));
+                        setStatus("Connecting...", "#E69D45");
+                        updateUiForState(false, /*connecting*/ true);
+                        break;
+                    case "connected":
+                        String name = intent.getStringExtra("DeviceName");
+                        setStatus("Connected to " + name, "#5D6E1E");
+                        updateUiForState(true, /*connecting*/ false);
                         break;
                     case "failed":
-                        statusText.setText("Failed to connect");
-                        statusText.setTextColor(Color.RED);
+                        setStatus("Failed to connect", "#FF0000");
+                        updateUiForState(false, /*connecting*/ false);
                         break;
-                    case "disconnected":   // treat both as red
-                        statusText.setText("Disconnected");
-                        statusText.setTextColor(Color.RED);
+                    case "disconnected":
+                        setStatus("Disconnected", "#FF0000");
+                        updateUiForState(false, /*connecting*/ false);
                         break;
                 }
             }
         };
-
         IntentFilter statusFilter = new IntentFilter("ConnectionStatus");
-        requireContext().registerReceiver(statusReceiver, statusFilter);
-
-        // Show current connection status
-        if (BluetoothConnectionService.isConnected()) {
-            String deviceName = BluetoothConnectionService.getConnectedDeviceName();
-            if (deviceName != null) {
-                statusText.setText("Connected to " + deviceName);
-            } else {
-                statusText.setText("Connected");
-            }
-            statusText.setTextColor(Color.parseColor("#5D6E1E"));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requireContext().registerReceiver(statusReceiver, statusFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
-            statusText.setText("Disconnected");
-            statusText.setTextColor(Color.RED);
+            requireContext().registerReceiver(statusReceiver, statusFilter);
         }
+
+        // Initial paint: honor existing connection when modal opens
+        updateUiForState(BluetoothConnectionService.isConnected(), /*connecting*/ false);
 
         // Make device discoverable
         makeDiscoverable();
 
-        // Button handlers
-
-        // Search Button
+        // Search
         searchBtn.setOnClickListener(v -> startDiscovery(statusText));
 
-        //connect button
+        // Single button behavior: Connect OR Disconnect
         connectBtn.setOnClickListener(v -> {
-            if (selectedDevice == null) {
-                Toast.makeText(requireContext(), "Select a device first!", Toast.LENGTH_SHORT).show();
-                return;
+            if (BluetoothConnectionService.isConnected()) {
+                // DISCONNECT
+                BluetoothConnectionService.disconnect();
+                Toast.makeText(requireContext(), "Disconnected", Toast.LENGTH_SHORT).show();
+                // keep the modal open, button stays as "Connect"
+            } else {
+                // CONNECT
+                if (selectedDevice == null) {
+                    Toast.makeText(requireContext(), "Select a device first!", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                setStatus("Connecting...", "#E69D45");
+                updateUiForState(false, /*connecting*/ true);
+
+                // let MainActivity/service handle state + broadcasts
+                BluetoothConnectionService service = new BluetoothConnectionService(requireContext());
+
+                Intent connectingIntent = new Intent("ConnectionStatus");
+                connectingIntent.putExtra("Status", "connecting");
+                connectingIntent.setPackage(requireContext().getPackageName());
+                requireContext().sendBroadcast(connectingIntent);
+
+                service.connectToDevice(selectedDevice);
             }
-
-            // Update status
-            statusText.setText("Connecting...");
-            statusText.setTextColor(Color.parseColor("#E69D45"));
-
-
-            // Start connection
-            BluetoothConnectionService service = new BluetoothConnectionService(requireContext());
-
-            // Broadcast connecting before starting
-            Intent connectingIntent = new Intent("ConnectionStatus");
-            connectingIntent.putExtra("Status", "connecting");
-            connectingIntent.setPackage(requireContext().getPackageName());
-            requireContext().sendBroadcast(connectingIntent);
-
-            //service.startClientThread(selectedDevice, UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"));
-
-            // Start client connection to the selected Pi device
-            service.connectToDevice(selectedDevice);
         });
 
+        return new AlertDialog.Builder(requireContext())
+                .setView(view)
+                .setCancelable(true)
+                .create();
+    }
 
-        // Build dialog
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
-        builder.setView(view);
-        builder.setCancelable(true);
+    // --- Helpers ---
+    private void setStatus(String text, String colorHex) {
+        statusText.setText(text);
+        statusText.setTextColor(Color.parseColor(colorHex));
+    }
 
-        return builder.create();
+    private void updateUiForState(boolean connected, boolean connecting) {
+        // Button text/enable
+        if (connecting) {
+            connectBtn.setText("Connecting…");
+            connectBtn.setEnabled(false);
+        } else {
+            connectBtn.setText(connected ? "Disconnect" : "Connect");
+            connectBtn.setEnabled(true);
+        }
+
+        // Status text (if not in the middle of a "Connecting…" message)
+        if (!connecting) {
+            String name = BluetoothConnectionService.getConnectedDeviceName();
+            if (connected) {
+                setStatus("Connected to " + (name != null ? name : "device"), "#5D6E1E");
+            } else {
+                setStatus("Disconnected", "#FF0000");
+            }
+        }
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     private void makeDiscoverable() {
         if (bluetoothAdapter.getScanMode() != BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE) {
-            Intent discoverableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
-            discoverableIntent.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 0); // always discoverable
-            startActivity(discoverableIntent);
+            Intent discoverable = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
+            discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 0);
+            startActivity(discoverable);
         }
     }
+
     private void startDiscovery(TextView statusText) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED ||
                     requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED ||
                     requireContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{
+                requestPermissions(new String[] {
                         Manifest.permission.BLUETOOTH_SCAN,
                         Manifest.permission.BLUETOOTH_CONNECT,
                         Manifest.permission.ACCESS_FINE_LOCATION
@@ -230,26 +258,26 @@ public class BluetoothModal extends DialogFragment {
         deviceList.clear();
         deviceAdapter.notifyDataSetChanged();
 
-        statusText.setText("Searching...");
-        statusText.setTextColor(Color.parseColor("#D45769"));
+        setStatus("Searching...", "#D45769");
 
+        IntentFilter found = new IntentFilter(BluetoothDevice.ACTION_FOUND);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requireContext().registerReceiver(discoveryReceiver, found, Context.RECEIVER_EXPORTED);
+        } else {
+            requireContext().registerReceiver(discoveryReceiver, found);
+        }
 
-        requireContext().registerReceiver(discoveryReceiver, new IntentFilter(BluetoothDevice.ACTION_FOUND));
-
-        // Add permission guard right before starting discovery
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
             Log.e(TAG, "Missing BLUETOOTH_SCAN permission, cannot start discovery");
             return;
         }
-
         bluetoothAdapter.startDiscovery();
     }
 
-    @Override
-    public void onDestroy() {
+    @Override public void onDestroy() {
         super.onDestroy();
-        try { requireContext().unregisterReceiver(discoveryReceiver); } catch (IllegalArgumentException ignored) {}
-        try { requireContext().unregisterReceiver(statusReceiver); } catch (IllegalArgumentException ignored) {}
+        try { requireContext().unregisterReceiver(discoveryReceiver); } catch (Exception ignored) {}
+        try { requireContext().unregisterReceiver(statusReceiver); } catch (Exception ignored) {}
     }
 }

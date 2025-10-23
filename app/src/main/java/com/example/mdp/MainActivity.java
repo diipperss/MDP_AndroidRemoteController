@@ -10,14 +10,23 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Gravity;
+import android.view.animation.AnimationUtils;
+import android.graphics.drawable.ColorDrawable;
 
 import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
@@ -35,7 +44,7 @@ import androidx.core.content.ContextCompat;
 import com.example.mdp.ui.bluetooth.BluetoothConnectionService;
 import com.example.mdp.ui.bluetooth.BluetoothModal;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements ArenaView.ArenaListener {
 
     private static final int GRID_SIZE = 15; // 15x15 grid
     private static final int REQUEST_BLUETOOTH_PERMISSIONS = 1;
@@ -46,9 +55,23 @@ public class MainActivity extends AppCompatActivity {
     private ScrollView messageScroll;
     private TextView messageOutput;
     private TextView statusText;
+    private TextView timerText;
+    private Handler timerHandler = new Handler();
+    private long startTime = 0;
+    private boolean timeRunning = false;
     private BroadcastReceiver incomingMessageReceiver;
     private EditText messageInput;
     private Button sendBtn;
+    private ImageButton bluetoothBtn;
+
+    private void updateBluetoothUI(boolean connected) {
+        int color = connected ? Color.parseColor("#2ECC71") : Color.parseColor("#E74C3C"); // green / red
+        if (Build.VERSION.SDK_INT >= 21) {
+            bluetoothBtn.setImageTintList(android.content.res.ColorStateList.valueOf(color));
+        } else {
+            bluetoothBtn.setColorFilter(color);
+        }
+    }
 
     private void sendBluetoothCommand(String command) {
         if (BluetoothConnectionService.isConnected()) {
@@ -59,14 +82,108 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void addTooltip(View btn, String text) {
+        btn.setOnLongClickListener(v -> { showTooltip(v, text); return true; });
+    }
+
+    private void showTooltip(View anchorView, String message) {
+        LayoutInflater inflater = LayoutInflater.from(this);
+        View tooltip = inflater.inflate(R.layout.custom_tooltip, null);
+        TextView text = tooltip.findViewById(R.id.tooltip_text);
+        text.setText(message);
+
+        final PopupWindow popup = new PopupWindow(
+                tooltip,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                false
+        );
+
+        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popup.setOutsideTouchable(true);
+        popup.setElevation(12f);
+
+        // Calculate position relative to button and screen
+        int[] loc = new int[2];
+        anchorView.getLocationOnScreen(loc);
+
+        tooltip.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int tooltipHeight = tooltip.getMeasuredHeight();
+        int tooltipWidth = tooltip.getMeasuredWidth();
+
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+
+        int x = loc[0] + anchorView.getWidth() / 2 - tooltipWidth / 2;
+        int y;
+
+        // If there's not enough space above, show below instead
+        if (loc[1] - tooltipHeight - 20 < 0) {
+            y = loc[1] + anchorView.getHeight() + 10;
+        } else {
+            y = loc[1] - tooltipHeight - 10;
+        }
+
+        // Clamp x so it doesn't go off screen
+        x = Math.max(10, Math.min(x, screenWidth - tooltipWidth - 10));
+
+        popup.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, y);
+        tooltip.startAnimation(AnimationUtils.loadAnimation(this, R.anim.fade_in));
+
+        // Auto dismiss with fade out
+        new Handler().postDelayed(() -> {
+            tooltip.startAnimation(AnimationUtils.loadAnimation(this, R.anim.fade_out));
+            new Handler().postDelayed(popup::dismiss, 200);
+        }, 2000);
+    }
+
+
+    private final Runnable timerRunnable = new Runnable() {
+        @Override
+        public void run() {
+            long millis = System.currentTimeMillis() - startTime;
+            int seconds = (int) (millis / 1000);
+            int minutes = seconds / 60;
+            seconds = seconds % 60;
+
+            timerText.setText(String.format("%02d:%02d", minutes, seconds));
+
+            // Re-run every 1 second
+            timerHandler.postDelayed(this, 1000);
+        }
+    };
+
+    private void stopTimer() {
+        timeRunning = false;
+        timerHandler.removeCallbacks(timerRunnable);
+    }
+
+    public void onClearRequested() {
+        stopTimer();
+        timerText.setText("00:00");
+    }
+
+    private final BroadcastReceiver btStateReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            boolean connected = i.getBooleanExtra("connected", false);
+            updateBluetoothUI(connected);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        registerReceiver(btStateReceiver,
+                new IntentFilter(BluetoothConnectionService.ACTION_CONNECTION_STATE));
+
         statusText = findViewById(R.id.statusText);
         arenaView   = findViewById(R.id.arenaView);
         positionText = findViewById(R.id.positionText);
+        timerText = findViewById(R.id.timerText);
+
+        arenaView.setArenaListener(this);
 
         // --- Ask for required Bluetooth permissions & start service when granted ---
         requestBluetoothPermissions(); // Will call startBluetoothService() if already granted
@@ -132,8 +249,8 @@ public class MainActivity extends AppCompatActivity {
             appendMessage("Sent JSON: " + jsonMsg);
         });
 
-        Button sendBtn = findViewById(R.id.task_1);
-        sendBtn.setOnClickListener(v -> {
+        Button task1Btn = findViewById(R.id.task_1);
+        task1Btn.setOnClickListener(v -> {
             if (!BluetoothConnectionService.isConnected()) {
                 Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();return;}
             String jsonMsg = "START TASK1";
@@ -148,21 +265,27 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String jsonMsg = "START TASK2";
-            BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
-            Toast.makeText(MainActivity.this, "Loading Task 2!", Toast.LENGTH_SHORT).show();
-            appendMessage("Sent JSON: " + jsonMsg);
+            if (timeRunning) {
+                stopTimer();
+            } else {
+                String jsonMsg = "START TASK2";
+                BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
+                Toast.makeText(MainActivity.this, "Loading Task 2!", Toast.LENGTH_SHORT).show();
+                appendMessage("Sent JSON: " + jsonMsg);
+                startTime = System.currentTimeMillis();
+                timeRunning = true;
+                timerHandler.post(timerRunnable);
+            }
         });
 
         messageOutput = findViewById(R.id.messageOutput);
         messageScroll = findViewById(R.id.messageScroll);
 
         messageInput = findViewById(R.id.messageInput);
-        sendBtn = findViewById(R.id.sendBtn);
+        ImageButton sendBtn = findViewById(R.id.sendBtn);
 
         sendBtn.setOnClickListener(v -> sendMessage());
         messageInput.setOnEditorActionListener((v, actionId, event) -> { sendMessage(); return true; });
-
 
         // Incoming messages
         incomingMessageReceiver = new BroadcastReceiver() {
@@ -192,11 +315,29 @@ public class MainActivity extends AppCompatActivity {
         };
         registerReceiver(incomingMessageReceiver, new IntentFilter("incomingMessage"));
 
-        ImageButton bluetoothBtn = findViewById(R.id.bluetoothBtn);
+        bluetoothBtn = findViewById(R.id.bluetoothBtn);
+
+        // initial paint
+        updateBluetoothUI(BluetoothConnectionService.isConnected());
+
         bluetoothBtn.setOnClickListener(v -> {
             BluetoothModal dialog = new BluetoothModal();
             dialog.show(getSupportFragmentManager(), "BluetoothDialog");
         });
+
+        // Tooltip bindings
+        addTooltip(upBtn, "Move robot forward by one space");
+        addTooltip(downBtn, "Move robot backward by one space");
+        addTooltip(leftBtn, "Rotate robot left");
+        addTooltip(rightBtn, "Rotate robot right");
+        addTooltip(clearBtn, "Clears the arena of obstacles");
+        addTooltip(addBtn, "Add obstacle to arena");
+        addTooltip(editBtn, "Toggle editing mode");
+        addTooltip(removeBtn, "Remove obstacle from arena");
+        addTooltip(saveBtn, "Save current arena configuration");
+        addTooltip(task1Btn, "Starts Task 1. Pressing it again stops the timer");
+        addTooltip(task2Btn, "Starts Task 2. Pressing it again stops the timer");
+        addTooltip(bluetoothBtn, "Opens bluetooth settings");
     }
 
     // === Permissions (merged & centralized) ===
@@ -288,6 +429,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         unregisterReceiver(incomingMessageReceiver);
+        unregisterReceiver(btStateReceiver);
     }
 
     // === JSON builder for arena ===

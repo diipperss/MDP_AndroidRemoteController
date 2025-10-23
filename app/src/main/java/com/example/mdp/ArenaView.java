@@ -80,6 +80,15 @@ public class ArenaView extends LinearLayout {
         }
     }
 
+    public interface ArenaListener {
+        void onClearRequested();
+    }
+
+    private ArenaListener listener;
+
+    public void setArenaListener(ArenaListener listener) {
+        this.listener = listener;
+    }
     private void init(Context context) {
         inflate(context, R.layout.arena_view, this);
 
@@ -453,6 +462,11 @@ public class ArenaView extends LinearLayout {
         counter = 0;
         obstacles.clear();
         updateCarPosition(false);
+
+        if (listener != null) {
+            listener.onClearRequested();
+        }
+
         Toast.makeText(getContext(), "Arena has been reset!", Toast.LENGTH_SHORT).show();
     }
 

@@ -49,6 +49,7 @@
             android:layout_height="wrap_content"
             android:text="Connect"
             android:layout_marginStart="10dp" />
+
     </LinearLayout>
 
 </LinearLayout>
