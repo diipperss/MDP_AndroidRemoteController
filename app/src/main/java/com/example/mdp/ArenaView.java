@@ -371,7 +371,7 @@ public class ArenaView extends LinearLayout {
             selectedCell.setObstacle(true); //mark that cell as obstacle
             selectedCell.setObstacleNumber(counter);
             obstacles.add(selectedCell);
-            Toast.makeText(getContext(), "obstaacle id: "+selectedCell.getObstacleNumber()+" added!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), "Obstacle ID: "+selectedCell.getObstacleNumber()+" added!", Toast.LENGTH_SHORT).show();
 
             counter++; //comment this for video ppt
 
@@ -416,7 +416,7 @@ public class ArenaView extends LinearLayout {
         if (editMode) {
             Toast.makeText(getContext(), "Edit mode enabled: obstacles locked", Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(getContext(), "Edit mode disabled", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), "Edit mode disabled: obstacles unlocked", Toast.LENGTH_SHORT).show();
         }
     }
 
