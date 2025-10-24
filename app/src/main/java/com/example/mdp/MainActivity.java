@@ -61,8 +61,39 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
     private boolean timeRunning = false;
     private BroadcastReceiver incomingMessageReceiver;
     private EditText messageInput;
-    private Button sendBtn;
+    private ImageButton sendBtn;
     private ImageButton bluetoothBtn;
+    private SoundEffects sfx;
+    // Keep track of all arena and task buttons for easy toggle
+    private Button[] arenaButtons;
+    private Button[] taskButtons;
+    private ImageButton[] moveButtons;
+    private boolean taskRunning = false;
+    private Button task1Btn, task2Btn;
+    private Button clearBtn, addBtn, editBtn, removeBtn, saveBtn;
+    private ImageButton upBtn, downBtn, leftBtn, rightBtn;
+    private enum Task {NONE, TASK1, TASK2}
+    private Task currentTask = Task.NONE;
+
+    private void setButtonsEnabled(boolean enabled) {
+        // Arena & task buttons disabled when task runs
+        for (Button b : arenaButtons) {
+            b.setEnabled(enabled);
+            b.setAlpha(enabled ? 1f : 0.5f); // dim when disabled
+        }
+        for (Button b : taskButtons) {
+            b.setEnabled(enabled);
+            b.setAlpha(enabled ? 1f : 0.5f);
+        }
+    }
+
+    private void setMoveButtonsEnabled(boolean enabled) {
+        for (ImageButton b : moveButtons) {
+            b.setEnabled(enabled);
+            b.setAlpha(enabled ? 1f : 0.8f);
+        }
+    }
+
 
     private void updateBluetoothUI(boolean connected) {
         int color = connected ? Color.parseColor("#2ECC71") : Color.parseColor("#E74C3C"); // green / red
@@ -170,10 +201,66 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         }
     };
 
+    private void startTask(Button activeBtn, String command, Task task) {
+        if (!BluetoothConnectionService.isConnected()) {
+            Toast.makeText(this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Send start command
+        BluetoothConnectionService.write(command.getBytes(Charset.defaultCharset()));
+        appendMessage("Sent JSON: " + command);
+
+        // Update UI state
+        taskRunning = true;
+        currentTask = task;
+        activeBtn.setText("Stop");
+
+        // Disable all except movement + bluetooth + activeBtn
+        setButtonsEnabled(false);
+        activeBtn.setEnabled(true);
+        activeBtn.setAlpha(1f);
+        setMoveButtonsEnabled(true);
+        bluetoothBtn.setEnabled(true);
+        bluetoothBtn.setAlpha(1f);
+
+        // Status text
+        if (task == Task.TASK1) statusText.setText("Running Task 1");
+        else if (task == Task.TASK2) statusText.setText("Running Task 2");
+
+        // Start timer
+        startTime = System.currentTimeMillis();
+        timeRunning = true;
+        timerHandler.post(timerRunnable);
+    }
+
+    private void stopTask(Button activeBtn) {
+        stopTimer();
+        taskRunning = false;
+
+        // Status text based on last running task
+        if (currentTask == Task.TASK1) statusText.setText("End Task 1");
+        else if (currentTask == Task.TASK2) statusText.setText("End Task 2");
+        currentTask = Task.NONE;
+
+        // Restore button labels
+        task1Btn.setText("Task 1");
+        task2Btn.setText("Task 2");
+
+        // Re-enable all
+        setButtonsEnabled(true);
+        setMoveButtonsEnabled(true);
+
+        Toast.makeText(this, "Task stopped", Toast.LENGTH_SHORT).show();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        sfx = new SoundEffects(this);
 
         registerReceiver(btStateReceiver,
                 new IntentFilter(BluetoothConnectionService.ACTION_CONNECTION_STATE));
@@ -205,21 +292,40 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         arenaView.setOnCarMoveListener((x, y) -> positionText.setText(x + "," + y));
 
         // Controls
-        ImageButton upBtn = findViewById(R.id.upBtn);
-        ImageButton downBtn = findViewById(R.id.downBtn);
-        ImageButton leftBtn = findViewById(R.id.leftBtn);
-        ImageButton rightBtn = findViewById(R.id.rightBtn);
+        upBtn = findViewById(R.id.upBtn);
+        downBtn = findViewById(R.id.downBtn);
+        leftBtn = findViewById(R.id.leftBtn);
+        rightBtn = findViewById(R.id.rightBtn);
 
-        upBtn.setOnClickListener(v -> { arenaView.moveCar("UP");   sendBluetoothCommand("forward"); });
-        downBtn.setOnClickListener(v -> { arenaView.moveCar("DOWN"); sendBluetoothCommand("reverse"); });
-        leftBtn.setOnClickListener(v -> { arenaView.moveCar("LEFT"); sendBluetoothCommand("rotate left"); });
-        rightBtn.setOnClickListener(v -> { arenaView.moveCar("RIGHT"); sendBluetoothCommand("rotate right"); });
+        upBtn.setOnClickListener(v -> { arenaView.moveCar("UP");
+            sendBluetoothCommand("forward");
+            sfx.play(SoundEffects.Sfx.FORWARD);
+        });
+        downBtn.setOnClickListener(v -> { arenaView.moveCar("DOWN");
+            sendBluetoothCommand("reverse");
+            sfx.play(SoundEffects.Sfx.REVERSE);
+        });
+        leftBtn.setOnClickListener(v -> { arenaView.moveCar("LEFT");
+            sendBluetoothCommand("rotate left");
+            sfx.play(SoundEffects.Sfx.TURN);
+        });
+        rightBtn.setOnClickListener(v -> { arenaView.moveCar("RIGHT");
+            sendBluetoothCommand("rotate right");
+            sfx.play(SoundEffects.Sfx.TURN);
+        });
 
         // Arena buttons
-        Button clearBtn = findViewById(R.id.clearBtn);
-        clearBtn.setOnClickListener(v -> arenaView.clearArena());
+        clearBtn = findViewById(R.id.clearBtn);
+        clearBtn.setOnClickListener(v -> {
+            arenaView.clearArena();
+            statusText.setText("Idle");
+            currentTask = Task.NONE;
+            taskRunning = false;
+            timerHandler.removeCallbacks(timerRunnable);
+            timerText.setText("00:00");
+        });
 
-        Button addBtn = findViewById(R.id.addBtn);
+        addBtn = findViewById(R.id.addBtn);
         addBtn.setOnClickListener(v -> {
             int[] coords = arenaView.addObstacle();
             if (coords != null) {
@@ -231,13 +337,13 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
             }
         });
 
-        Button removeBtn = findViewById(R.id.removeBtn);
+        removeBtn = findViewById(R.id.removeBtn);
         removeBtn.setOnClickListener(v -> arenaView.removeObstacle());
 
-        Button editBtn = findViewById(R.id.editBtn);
+        editBtn = findViewById(R.id.editBtn);
         editBtn.setOnClickListener(v -> arenaView.setEditMode(!arenaView.isEditMode()));
 
-        Button saveBtn = findViewById(R.id.saveBtn);
+        saveBtn = findViewById(R.id.saveBtn);
         saveBtn.setOnClickListener(v -> {
             if (!BluetoothConnectionService.isConnected()) {
                 Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
@@ -249,32 +355,21 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
             appendMessage("Sent JSON: " + jsonMsg);
         });
 
-        Button task1Btn = findViewById(R.id.task_1);
+        task1Btn = findViewById(R.id.task_1);
         task1Btn.setOnClickListener(v -> {
-            if (!BluetoothConnectionService.isConnected()) {
-                Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();return;}
-            String jsonMsg = "START TASK1";
-            BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
-            Toast.makeText(MainActivity.this, "Loading Task 1!", Toast.LENGTH_SHORT).show();
-            appendMessage("Sent JSON: " + jsonMsg);
+            if (taskRunning) {
+                stopTask(task1Btn);
+            } else {
+                startTask(task1Btn, "START TASK1", Task.TASK1);
+            }
         });
 
-        Button task2Btn = findViewById(R.id.task_2);
+        task2Btn = findViewById(R.id.task_2);
         task2Btn.setOnClickListener(v -> {
-            if (!BluetoothConnectionService.isConnected()) {
-                Toast.makeText(MainActivity.this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (timeRunning) {
-                stopTimer();
+            if (taskRunning) {
+                stopTask(task2Btn);
             } else {
-                String jsonMsg = "START TASK2";
-                BluetoothConnectionService.write(jsonMsg.getBytes(Charset.defaultCharset()));
-                Toast.makeText(MainActivity.this, "Loading Task 2!", Toast.LENGTH_SHORT).show();
-                appendMessage("Sent JSON: " + jsonMsg);
-                startTime = System.currentTimeMillis();
-                timeRunning = true;
-                timerHandler.post(timerRunnable);
+                startTask(task2Btn, "START TASK2", Task.TASK2);
             }
         });
 
@@ -282,7 +377,7 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         messageScroll = findViewById(R.id.messageScroll);
 
         messageInput = findViewById(R.id.messageInput);
-        ImageButton sendBtn = findViewById(R.id.sendBtn);
+        sendBtn = findViewById(R.id.sendBtn);
 
         sendBtn.setOnClickListener(v -> sendMessage());
         messageInput.setOnEditorActionListener((v, actionId, event) -> { sendMessage(); return true; });
@@ -338,6 +433,11 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         addTooltip(task1Btn, "Starts Task 1. Pressing it again stops the timer");
         addTooltip(task2Btn, "Starts Task 2. Pressing it again stops the timer");
         addTooltip(bluetoothBtn, "Opens bluetooth settings");
+
+        arenaButtons = new Button[] {clearBtn, addBtn, editBtn, removeBtn, saveBtn};
+        taskButtons = new Button[] {task1Btn, task2Btn};
+        moveButtons = new ImageButton[] {upBtn, downBtn, leftBtn, rightBtn};
+
     }
 
     // === Permissions (merged & centralized) ===
@@ -430,6 +530,7 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         super.onDestroy();
         unregisterReceiver(incomingMessageReceiver);
         unregisterReceiver(btStateReceiver);
+        if (sfx != null) sfx.release();
     }
 
     // === JSON builder for arena ===
