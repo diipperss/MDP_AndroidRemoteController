@@ -115,6 +115,7 @@ public class SquareCell extends View {
         this.isSelected = selected;
         updateVisual();
     }
+    public boolean isSelectedCell() { return isSelected; }
 
     public void setObstacle(boolean obstacle) {
         this.isObstacle = obstacle;
@@ -143,11 +144,13 @@ public class SquareCell extends View {
 
     private void updateVisual() {
         if (isObstacle) {
-            setBackgroundColor(Color.BLUE); // obstacle = blue
-        } else if (isSelected) {
-            setBackgroundResource(R.drawable.cell_border_red); // selected = red border
+            setBackgroundResource(isSelected
+                    ? R.drawable.bg_obstacle_selected
+                    : R.drawable.bg_obstacle);
         } else {
-            setBackgroundResource(R.drawable.cell_border); // normal = grey border
+            setBackgroundResource(isSelected
+                    ? R.drawable.bg_cell_selected
+                    : R.drawable.bg_cell_normal);
         }
     }
 

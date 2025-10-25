@@ -472,7 +472,7 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         addTooltip(rightBtn, "Rotate robot right");
         addTooltip(clearBtn, "Clears the arena of obstacles");
         addTooltip(addBtn, "Add obstacle to arena\n Double-press to type coordinates");
-        addTooltip(editBtn, "Toggle editing mode");
+        addTooltip(editBtn, "Toggle editing mode for obstacle side selection");
         addTooltip(removeBtn, "Remove obstacle from arena");
         addTooltip(saveBtn, "Save current arena configuration");
         addTooltip(task1Btn, "Starts Task 1\n Pressing it again stops the timer");

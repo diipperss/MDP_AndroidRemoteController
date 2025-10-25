@@ -154,6 +154,13 @@ public class ArenaView extends LinearLayout {
 
                 // Click listener
                 cell.setOnClickListener(v -> {
+                    // tap same cell again to unselect
+                    if (selectedCell == cell && cell.isSelectedCell()) {
+                        cell.setSelectedCell(false);
+                        selectedCell = null;
+                        return;
+                    }
+
                     // Deselect previously selected cell (if any)
                     if (selectedCell != null && selectedCell != cell) {
                         selectedCell.setSelectedCell(false);
@@ -441,6 +448,7 @@ public class ArenaView extends LinearLayout {
             int x = selectedCell.getGridX();
             int y = selectedCell.getGridY();
 
+            selectedCell.setSelectedCell(false);
             selectedCell = null; // clear selection after marking as obstacle
             //updateObstacleNumbers(); //uncomment this for video ppt
 
@@ -522,7 +530,11 @@ public class ArenaView extends LinearLayout {
             cell.removeObstacle(false);
             cell.setObstacleNumber(-1);
             cell.setTargetID(-1);
+            cell.setSelectedCell(false);
         }
+
+        selectedCell = null;
+
         counter = 0;
         obstacles.clear();
         updateCarPosition(false);
