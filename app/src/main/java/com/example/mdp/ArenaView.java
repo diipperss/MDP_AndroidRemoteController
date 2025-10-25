@@ -80,6 +80,45 @@ public class ArenaView extends LinearLayout {
         }
     }
 
+    // Find a cell by grid coords (your cells are labeled 1..GRID_SIZE)
+    @Nullable
+    private SquareCell getCellAt(int gridX, int gridY) {
+        for (int i = 0; i < arenaGrid.getChildCount(); i++) {
+            SquareCell c = (SquareCell) arenaGrid.getChildAt(i);
+            if (c.getGridX() == gridX && c.getGridY() == gridY) return c;
+        }
+        return null;
+    }
+
+    public boolean isCellFree(int gridX, int gridY) {
+        SquareCell c = getCellAt(gridX, gridY);
+        return c != null && !c.isObstacle();
+    }
+
+    //  Returns >=0 assigned number; -1 out of range; -2 occupied; -3 missing cell
+    public int addObstacleAt(int gridX, int gridY, SquareCell.Face face) {
+        // Your grid uses labels 1..GRID_SIZE (20), so use that range:
+        if (gridX < 1 || gridX > GRID_SIZE || gridY < 1 || gridY > GRID_SIZE) return -1;
+
+        SquareCell cell = getCellAt(gridX, gridY);
+        if (cell == null) return -3;
+        if (cell.isObstacle()) return -2;
+
+        cell.setObstacle(true);
+        cell.setObstacleNumber(counter);
+        cell.setObstacleID(counter);           // keep ID aligned with number
+        cell.setTargetFace(face);              // draw the side line + set faceDirection
+        obstacles.add(cell);
+
+        int assigned = counter;
+        counter++;                             // same behavior as your existing addObstacle()
+        cell.invalidate();
+        arenaGrid.invalidate();
+
+        Toast.makeText(getContext(), "Obstacle ID: " + assigned + " added!", Toast.LENGTH_SHORT).show();
+        return assigned;
+    }
+
     public interface ArenaListener {
         void onClearRequested();
     }
@@ -115,21 +154,34 @@ public class ArenaView extends LinearLayout {
 
                 // Click listener
                 cell.setOnClickListener(v -> {
-
-                    if (cell.isObstacle()) {
-                        // Notify listener to show modal
-                        if (obstacleClickListener != null) {
-                            obstacleClickListener.onObstacleClick(cell, cell.getObstacleNumber());
-                        }
-                        return;
-                    }
-
+                    // Deselect previously selected cell (if any)
                     if (selectedCell != null && selectedCell != cell) {
                         selectedCell.setSelectedCell(false);
                     }
+
                     selectedCell = cell;
                     selectedCell.setSelectedCell(true);
+
+                    if (cell.isObstacle()) {
+                        if (isEditMode) {
+                            // Edit mode: open face selection modal
+                            if (obstacleClickListener != null) {
+                                obstacleClickListener.onObstacleClick(cell, cell.getObstacleNumber());
+                            }
+                        } else {
+                            // Normal mode: just highlight for deletion
+                            Toast.makeText(getContext(),
+                                    "Obstacle #" + cell.getObstacleNumber() + " selected for deletion",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    } else {
+                        // Empty cell: normal selection (for adding)
+                        Toast.makeText(getContext(),
+                                "Cell (" + cell.getGridX() + "," + cell.getGridY() + ") selected",
+                                Toast.LENGTH_SHORT).show();
+                    }
                 });
+
 
                 // Drag listener for obstacles
                 cell.setOnDragListener((v, event) -> handleDragEvent(v, event));
@@ -402,16 +454,28 @@ public class ArenaView extends LinearLayout {
     }
 
 
-    public void removeObstacle(){
-        if (selectedCell!=null){
-            if (!selectedCell.isObstacle()){
-                Toast.makeText(getContext(), "Not an obstacle!", Toast.LENGTH_SHORT).show();
-            }
-            selectedCell.removeObstacle(true);
-            selectedCell = null;
-            updateObstacleNumbers();
+    public void removeObstacle() {
+        if (selectedCell == null) {
+            Toast.makeText(getContext(), "No cell selected!", Toast.LENGTH_SHORT).show();
+            return;
         }
+
+        if (!selectedCell.isObstacle()) {
+            Toast.makeText(getContext(), "Selected cell is not an obstacle!", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        int removedId = selectedCell.getObstacleNumber();
+        selectedCell.removeObstacle(true);
+        obstacles.remove(selectedCell);
+        selectedCell = null;
+
+        // Reindex numbering so everything stays sequential
+        updateObstacleNumbers();
+
+        Toast.makeText(getContext(), "Obstacle #" + removedId + " removed.", Toast.LENGTH_SHORT).show();
     }
+
 
     public void setEditMode(boolean editMode) {
         this.isEditMode = editMode;

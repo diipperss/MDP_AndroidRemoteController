@@ -56,6 +56,7 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
     private TextView messageOutput;
     private TextView statusText;
     private TextView timerText;
+    private TextView modeText;
     private Handler timerHandler = new Handler();
     private long startTime = 0;
     private boolean timeRunning = false;
@@ -74,6 +75,8 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
     private ImageButton upBtn, downBtn, leftBtn, rightBtn;
     private enum Task {NONE, TASK1, TASK2}
     private Task currentTask = Task.NONE;
+    private long lastAddClick = 0L;
+    private static final long DOUBLE_TAP_MS = 500;
 
     private void setButtonsEnabled(boolean enabled) {
         // Arena & task buttons disabled when task runs
@@ -201,6 +204,25 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         }
     };
 
+    private void showManualAddDialog() {
+        ManualAddDialog dlg = new ManualAddDialog();
+        dlg.setOnConfirmListener((x, y, chosenFace) -> {
+            // Your snippet goes here:
+            int result = arenaView.addObstacleAt(x, y, chosenFace);
+            if (result >= 0) {
+                appendMessage("Added obstacle #" + result + " at (" + x + "," + y + "), side " + chosenFace);
+            } else if (result == -1) {
+                Toast.makeText(this, "Coordinates must be 1–20.", Toast.LENGTH_SHORT).show();
+            } else if (result == -2) {
+                Toast.makeText(this, "That cell already has an obstacle.", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Could not add obstacle there.", Toast.LENGTH_SHORT).show();
+            }
+        });
+        dlg.show(getSupportFragmentManager(), "ManualAddDialog");
+    }
+
+
     private void startTask(Button activeBtn, String command, Task task) {
         if (!BluetoothConnectionService.isConnected()) {
             Toast.makeText(this, "Bluetooth not connected!", Toast.LENGTH_SHORT).show();
@@ -224,14 +246,22 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         bluetoothBtn.setEnabled(true);
         bluetoothBtn.setAlpha(1f);
 
-        // Status text
-        if (task == Task.TASK1) statusText.setText("Running Task 1");
-        else if (task == Task.TASK2) statusText.setText("Running Task 2");
+        // Status and Mode text
+        if (task == Task.TASK1) {
+            statusText.setText("Running Task 1");
+            if (modeText != null) modeText.setText("Task 1");
+        } else if (task == Task.TASK2) {
+            statusText.setText("Running Task 2");
+            if (modeText != null) modeText.setText("Task 2");
+        }
 
         // Start timer
         startTime = System.currentTimeMillis();
         timeRunning = true;
         timerHandler.post(timerRunnable);
+
+        // prevent editing during task
+        arenaView.setEditMode(false);
     }
 
     private void stopTask(Button activeBtn) {
@@ -241,6 +271,9 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         // Status text based on last running task
         if (currentTask == Task.TASK1) statusText.setText("End Task 1");
         else if (currentTask == Task.TASK2) statusText.setText("End Task 2");
+
+        // mode is no longer in task
+        if (modeText != null) modeText.setText("None");
         currentTask = Task.NONE;
 
         // Restore button labels
@@ -269,6 +302,7 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         arenaView   = findViewById(R.id.arenaView);
         positionText = findViewById(R.id.positionText);
         timerText = findViewById(R.id.timerText);
+        modeText = findViewById(R.id.modeText);
 
         arenaView.setArenaListener(this);
 
@@ -319,6 +353,7 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         clearBtn.setOnClickListener(v -> {
             arenaView.clearArena();
             statusText.setText("Idle");
+            if (modeText != null) modeText.setText("None");
             currentTask = Task.NONE;
             taskRunning = false;
             timerHandler.removeCallbacks(timerRunnable);
@@ -327,6 +362,16 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
 
         addBtn = findViewById(R.id.addBtn);
         addBtn.setOnClickListener(v -> {
+            long now = System.currentTimeMillis();
+            if (now - lastAddClick <= DOUBLE_TAP_MS) {
+                // double press for manual dialog
+                showManualAddDialog();
+                lastAddClick = 0L;
+                return;
+            }
+            lastAddClick = now;
+
+            // single press for current behavior (select a cell then press Add)
             int[] coords = arenaView.addObstacle();
             if (coords != null) {
                 int x = coords[0];
@@ -426,12 +471,12 @@ public class MainActivity extends AppCompatActivity implements ArenaView.ArenaLi
         addTooltip(leftBtn, "Rotate robot left");
         addTooltip(rightBtn, "Rotate robot right");
         addTooltip(clearBtn, "Clears the arena of obstacles");
-        addTooltip(addBtn, "Add obstacle to arena");
+        addTooltip(addBtn, "Add obstacle to arena\n Double-press to type coordinates");
         addTooltip(editBtn, "Toggle editing mode");
         addTooltip(removeBtn, "Remove obstacle from arena");
         addTooltip(saveBtn, "Save current arena configuration");
-        addTooltip(task1Btn, "Starts Task 1. Pressing it again stops the timer");
-        addTooltip(task2Btn, "Starts Task 2. Pressing it again stops the timer");
+        addTooltip(task1Btn, "Starts Task 1\n Pressing it again stops the timer");
+        addTooltip(task2Btn, "Starts Task 2\n Pressing it again stops the timer");
         addTooltip(bluetoothBtn, "Opens bluetooth settings");
 
         arenaButtons = new Button[] {clearBtn, addBtn, editBtn, removeBtn, saveBtn};

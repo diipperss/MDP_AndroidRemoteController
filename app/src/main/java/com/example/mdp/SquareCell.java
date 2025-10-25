@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 public class SquareCell extends View {
     private ArenaView arenaView;
@@ -17,6 +18,8 @@ public class SquareCell extends View {
     private Paint facePaint;
     private float startX, startY;
     private boolean isDragging = false;
+    private boolean longPressFired = false;
+    private float downX, downY;
 
     private int obstacleNumber = -1; //not assigned
     private Paint numberPaint;
@@ -24,6 +27,18 @@ public class SquareCell extends View {
     private String faceDirection = "NONE"; // default
     private int targetID = -1;  // -1 means no target assigned
     private Paint targetPaint;
+
+    private final int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+    private final int longPressTimeout = ViewConfiguration.getLongPressTimeout();
+    private final Runnable longPressRunnable = new Runnable() {
+        @Override public void run() {
+            if (isObstacle && !arenaView.isEditMode()) {
+                longPressFired = true;
+                // start drag on long press
+                startDragAndDrop(null, new DragShadowBuilder(SquareCell.this), SquareCell.this, 0);
+            }
+        }
+    };
 
     public void setGridPosition(int x, int y) {
         gridX = x;
@@ -197,11 +212,60 @@ public class SquareCell extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getAction() == MotionEvent.ACTION_DOWN && isObstacle && !arenaView.isEditMode()) {
-            this.startDragAndDrop(null, new DragShadowBuilder(this), this, 0);
-            return true;
+        // Only custom-handle when it's an obstacle and edit mode is OFF (dragging allowed)
+        // Otherwise, fall back to default so normal empty-cell taps work.
+        if (!(isObstacle && !arenaView.isEditMode())) {
+            return super.onTouchEvent(event);
+        }
+
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                longPressFired = false;
+                downX = event.getX();
+                downY = event.getY();
+
+                // schedule long-press to start dragging
+                postDelayed(longPressRunnable, longPressTimeout);
+                // returning true so we receive MOVE/UP and can decide tap vs drag
+                return true;
+            }
+
+            case MotionEvent.ACTION_MOVE: {
+                // If user moves far before long-press fires, treat as drag intent:
+                float dx = Math.abs(event.getX() - downX);
+                float dy = Math.abs(event.getY() - downY);
+                if (!longPressFired && (dx > touchSlop || dy > touchSlop)) {
+                    // Begin drag immediately on significant move
+                    removeCallbacks(longPressRunnable);
+                    longPressFired = true;
+                    startDragAndDrop(null, new DragShadowBuilder(this), this, 0);
+                }
+                return true;
+            }
+
+            case MotionEvent.ACTION_UP: {
+                // tap ended; if we didn’t long-press (no drag), treat as a click (selection)
+                removeCallbacks(longPressRunnable);
+                if (!longPressFired) {
+                    // This triggers the OnClickListener set in ArenaView (which selects the cell)
+                    performClick();
+                }
+                return true;
+            }
+
+            case MotionEvent.ACTION_CANCEL: {
+                removeCallbacks(longPressRunnable);
+                return true;
+            }
         }
         return super.onTouchEvent(event);
     }
+
+    @Override
+    public boolean performClick() {
+        super.performClick();
+        return true;
+    }
+
 
 }
